@@ -366,6 +366,13 @@ void appStart(uint8_t rstFlags) __attribute__ ((naked));
 /* These definitions are NOT zero initialised, but that doesn't matter */
 /* This allows us to drop the zero init code, saving us memory */
 #define buff    ((uint8_t*)(RAMSTART))
+
+/*
+ * Byte address where the bootloader starts. Flash writes at or above it are
+ * refused: they would erase the bootloader itself (the erase unit is the
+ * whole page that holds it), or the flash used by the emulated E2PROM.
+ */
+#define BOOT_START (0x1C00)
 #ifdef VIRTUAL_BOOT_PARTITION
 #define rstVect (*(volatile uint16_t*)(RAMSTART + SPM_PAGESIZE + 4))
 #define wdtVect (*(volatile uint16_t*)(RAMSTART + SPM_PAGESIZE + 6))
@@ -555,6 +562,14 @@ int main(void) {
       len = length;
       do *bufPtr++ = getch();
       while (--len);
+
+      if (bval == 'F' && address >= BOOT_START) {
+	// Do not erase or write: reply STK_FAILED, so avrdude stops with an
+	// error at once instead of reporting a good upload.
+	verifySpace();
+	putch(STK_FAILED);
+	continue;
+      }
 
       EEARL = 0; 
       EEARH = address >> 8;

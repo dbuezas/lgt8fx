@@ -12,6 +12,10 @@ Optiboot (stk500v1, the `arduino` protocol in avrdude) for the LGT chips:
 
 The word right after the code holds the optiboot version.
 
+A flash write to the bootloader's own address or above (for example a sketch that is too big) is
+refused: the bootloader replies `STK_FAILED` and avrdude stops with
+`protocol expects OK byte 0x10 but got 0x11`. The bootloader and the emulated E2PROM stay intact.
+
 ## Building
 
 Use the avr-gcc 7.3 that the Arduino IDE installs (`arduino:avr-gcc` 7.3.0-atmel3.6.1-arduino7):
@@ -25,7 +29,8 @@ make lgt8f328p
 
 The build fails if the code runs into the version word.
 
-The committed `.hex` files were built long ago with WinAVR (gcc 4.3.3) and `-mshort-calls`, a flag that
+`lgt8fx8p/optiboot_lgt8f328p.hex` is built with avr-gcc 7.3 from the current source. The other
+committed `.hex` files were built long ago with WinAVR (gcc 4.3.3) and `-mshort-calls`, a flag that
 gcc 4.8 and later reject. With gcc 7.3, the Makefiles now use linker relaxation plus
 `-fno-move-loop-invariants -fno-tree-scev-cprop` instead, which makes the code smaller than the old
 builds. Other gcc versions may produce code that does not fit or does not work; check the size
