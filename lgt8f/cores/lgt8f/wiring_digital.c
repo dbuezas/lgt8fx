@@ -47,7 +47,7 @@ void pinMode(uint8_t pin, uint8_t mode)
 		DACON |= 0xC;
 	} else if(pin == DAC0) {
 		DACON = 0x3;	// disable DAC
-	} else if(pin == E0 || pin == E2) {
+	} else if(pin == PIN_PE0 || pin == PIN_PE2) {
 		// disable SWD/SWC for E0/E2: SWDD changes only when written twice
 		// within 4 cycles, so hold interrupts off in between
 		uint8_t oldSREG = SREG;
@@ -55,7 +55,7 @@ void pinMode(uint8_t pin, uint8_t mode)
 		MCUSR = 0xff;
 		MCUSR = 0xff;
 		SREG = oldSREG;
-	} else if(pin == E6) {
+	} else if(pin == PIN_PE6) {
 		LGT_TIMED_WRITE(PMX2, PMX2 | 0x2);	// enable PE6 for GPIO
 	}
 #endif
