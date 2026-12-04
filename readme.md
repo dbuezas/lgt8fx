@@ -163,7 +163,7 @@ Calling `lgt_eeprom_init()` with more than the menu's size uses flash that the b
 
 # Serial buffers
 
-`Tools`/`Serial buffers` sets the size of the receive and send buffers of `Serial`. `64 (normal)` is the default. `32` and `16` leave 64 or 96 more bytes of RAM for the sketch; with `16`, read incoming data often, or bytes get lost. `250 (to burn ISP)` is for the LarduinoISP sketch. In PlatformIO, use `build_flags = -DSERIAL_RX_BUFFER_SIZE=32 -DSERIAL_TX_BUFFER_SIZE=32`.
+`Tools`/`Serial buffers` sets the size of the receive and send buffers of `Serial`. `64 (normal)` is the default. `32` and `16` leave 64 or 96 more bytes of RAM for the sketch; with `16`, read incoming data often, or bytes get lost. In PlatformIO, use `build_flags = -DSERIAL_RX_BUFFER_SIZE=32 -DSERIAL_TX_BUFFER_SIZE=32`.
 
 # Timers
 This chip has more timers, each with more features than the atmega328p.

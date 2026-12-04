@@ -7,7 +7,7 @@ lgtmkii.program.protocol=jtag2isp
 lgtmkii.program.tool=avrdude
 lgtmkii.program.extra_params=-Pusb
 
-# LGT8F328P running the bundled LarduinoISP sketch (Serial.begin(115200))
+# LGT8F328P running the bundled LarduinoISP sketch (115200 baud)
 avrisp.name=AVR ISP
 avrisp.communication=serial
 avrisp.protocol=stk500v1
