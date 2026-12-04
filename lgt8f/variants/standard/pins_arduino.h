@@ -27,15 +27,30 @@
 
 #include <avr/pgmspace.h>
 
+// One entry per pin in the digital_pin_to_*_PGM tables below (checked at
+// compile time). The SSOP20 packages use the same tables as the QFP32 ones,
+// so some of these pins have no package pin there.
+#if defined(__LGT8FX8P48__)
+#define NUM_DIGITAL_PINS            40
+#elif defined(__LGT8FX8E__) || defined(__LGT8FX8P__)
+#define NUM_DIGITAL_PINS            28
+#else
 #define NUM_DIGITAL_PINS            20
+#endif
 #define NUM_ANALOG_INPUTS           6
 
+// Analog input n is ADCn (An). analogRead() reads ADMUX channel (pin - 14).
+// On the LGT8F328P, channels 8 (1/5 VCC), 13 (IVREF), 14 (4/5 VCC) and 15
+// (AGND) are internal, and ADC8-ADC11 are channels 9-12, so A8-A11 are pins
+// 23-26. The QFP32 package has ADC10 (PE6) but not ADC8, ADC9 or ADC11.
 #if defined(__LGT8FX8P48__)
-#define analogInputToDigitalPin(p)  ((p < 12) ? (p) + 14 : -1)
-#elif defined(__LGT8FX8P__) || defined(__LGT8FX8E__)
-#define analogInputToDigitalPin(p)  ((p < 8) ? (p) + 14 : -1)
+#define analogInputToDigitalPin(p)  (((p) < 8) ? (p) + 14 : ((p) < 12) ? (p) + 15 : -1)
+#elif defined(__LGT8FX8P__)
+#define analogInputToDigitalPin(p)  (((p) < 8) ? (p) + 14 : ((p) == 10) ? 25 : -1)
+#elif defined(__LGT8FX8E__)
+#define analogInputToDigitalPin(p)  (((p) < 8) ? (p) + 14 : -1)
 #else
-#define analogInputToDigitalPin(p)  ((p < 6) ? (p) + 14 : -1)
+#define analogInputToDigitalPin(p)  (((p) < 6) ? (p) + 14 : -1)
 #endif
 
 #if defined(__LGT8FX8E__)
@@ -48,6 +63,12 @@
 
 #if defined(__AVR_ATmega8__)
 #define digitalPinHasPWM(p)         ((p) == 9 || (p) == 10 || (p) == 11)
+#elif defined(__LGT8FX8P48__)
+// Same as digital_pin_to_timer_PGM: Timer3 (OC3A/B/C) is on PF1-PF3.
+#define digitalPinHasPWM(p)         ((p) == 3 || (p) == 5 || (p) == 6 || (p) == 9 || (p) == 10 || (p) == 11 || (p) == 33 || (p) == 34 || (p) == 35)
+#elif defined(__LGT8FX8E__) || defined(__LGT8FX8P__)
+// Same as digital_pin_to_timer_PGM: Timer3 (OC3A/B) is on D1/D2.
+#define digitalPinHasPWM(p)         ((p) == 1 || (p) == 2 || (p) == 3 || (p) == 5 || (p) == 6 || (p) == 9 || (p) == 10 || (p) == 11)
 #else
 #define digitalPinHasPWM(p)         ((p) == 3 || (p) == 5 || (p) == 6 || (p) == 9 || (p) == 10 || (p) == 11)
 #endif
@@ -489,15 +510,16 @@ const uint8_t PROGMEM digital_pin_to_timer_PGM[] = {
 
 // Every pin table must have one entry per pin (compile error otherwise).
 typedef char lgt_check_pin_tables[
-	(sizeof(digital_pin_to_timer_PGM) == sizeof(digital_pin_to_port_PGM) &&
-	 sizeof(digital_pin_to_bit_mask_PGM) == sizeof(digital_pin_to_port_PGM)) ? 1 : -1];
+	(sizeof(digital_pin_to_port_PGM) == NUM_DIGITAL_PINS &&
+	 sizeof(digital_pin_to_timer_PGM) == NUM_DIGITAL_PINS &&
+	 sizeof(digital_pin_to_bit_mask_PGM) == NUM_DIGITAL_PINS) ? 1 : -1];
 
 #endif
 
 #define digitalPinToPCMSK(p) (uint8_t*)pgm_read_byte(port_to_PCMSK_PGM+pgm_read_byte(digital_pin_to_port_PGM+(p)))
 #define digitalPinToPCICRbit(p) (pgm_read_byte(digital_pin_to_port_PGM+(p))-2)
 #define digitalPinToPCMSKbit(n) __builtin_ctz(pgm_read_byte(digital_pin_to_bit_mask_PGM+(n)))
-#define digitalPinToPCICR(p)    (((p) >= 0 && (p) <= 39) ? (&PCICR) : ((uint8_t *)0))
+#define digitalPinToPCICR(p)    (((uint8_t)(p) < NUM_DIGITAL_PINS) ? (&PCICR) : ((uint8_t *)0))
 
 // These serial port names are intended to allow libraries and architecture-neutral
 // sketches to automatically default to the correct port name for a particular type
