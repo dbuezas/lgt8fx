@@ -7,6 +7,7 @@ menu.clock_div=Clock Divider
 menu.variant=Variant
 menu.arduino_isp=SERIAL_RX_BUFFER_SIZE
 menu.upload_speed=Upload speed
+menu.e2prom=E2PROM size
 
 #############################
 #### LGT8F328 P/E/S      ####
@@ -26,6 +27,25 @@ menu.upload_speed=Upload speed
 328.build.core=lgt8f
 328.build.mcu=atmega328p
 328.build.board=AVR_LARDU_328E
+
+# Emulated E2PROM: K KB use the top 2*K KB of flash (1 KB: 0x7800-0x7FFF).
+# Bigger sizes reach below the serial bootloader (0x7400-0x77FF) and erase it
+# at run time: upload those with a programmer (Sketch > Upload Using Programmer).
+328.menu.e2prom.1k=1 KB (default)
+328.menu.e2prom.1k.build.e2prom_kb=1
+328.menu.e2prom.1k.upload.maximum_size=29696
+328.menu.e2prom.off=Off
+328.menu.e2prom.off.build.e2prom_kb=0
+328.menu.e2prom.off.upload.maximum_size=29696
+328.menu.e2prom.2k=2 KB (programmer upload only: erases the serial bootloader)
+328.menu.e2prom.2k.build.e2prom_kb=2
+328.menu.e2prom.2k.upload.maximum_size=28672
+328.menu.e2prom.4k=4 KB (programmer upload only: erases the serial bootloader)
+328.menu.e2prom.4k.build.e2prom_kb=4
+328.menu.e2prom.4k.upload.maximum_size=24576
+328.menu.e2prom.8k=8 KB (programmer upload only: erases the serial bootloader)
+328.menu.e2prom.8k.build.e2prom_kb=8
+328.menu.e2prom.8k.upload.maximum_size=16384
 
 # Arduino as ISP
 328.menu.arduino_isp.disable=64 (normal)

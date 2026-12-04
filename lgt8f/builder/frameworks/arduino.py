@@ -5,6 +5,9 @@
 #   board_build.clock_source = 1    ; 1 = internal 32 MHz, 2 = external crystal
 #   board_build.f_osc = 16000000L   ; oscillator frequency
 #   board_build.f_cpu = 16000000L   ; f_osc / clock divider (1, 2, 4 ... 32)
+#   board_build.e2prom_kb = 1       ; emulated E2PROM in KB: 0 (off), 1, 2, 4, 8
+#     (2 and up erase the serial bootloader: also set board_upload.maximum_size,
+#     28672 / 24576 / 16384, and upload with a programmer)
 
 import sys
 from os.path import join
@@ -42,6 +45,10 @@ if f_div * f_cpu != f_osc or f_div not in (1, 2, 4, 8, 16, 32):
         % (f_cpu, f_osc)
     )
 
+e2prom_kb = str(board.get("build.e2prom_kb", "1"))
+if e2prom_kb not in ("0", "1", "2", "4", "8"):
+    fail("board_build.e2prom_kb must be 0, 1, 2, 4 or 8")
+
 machine_flags = ["-mmcu=$BOARD_MCU"]
 
 env.Append(
@@ -50,6 +57,7 @@ env.Append(
         ("F_OSC", "%dL" % f_osc),
         ("F_DIV", f_div),
         ("CLOCK_SOURCE", clock_source),
+        ("E2PROM_KB", e2prom_kb),
         ("ARDUINO", 10808),
         "ARDUINO_" + board.get("build.board"),
         "ARDUINO_ARCH_AVR",
