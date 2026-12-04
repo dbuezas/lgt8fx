@@ -25,7 +25,8 @@
 // After a WDT reset the WDT keeps running, so turn it off before the sketch
 // starts (the serial bootloader does this too, but not every sketch has one).
 // Only WDRF is cleared, so without a bootloader setup() can still read the
-// other reset flags. (The serial bootloader clears MCUSR itself.)
+// other reset flags. (The serial bootloader clears MCUSR itself.) All of them,
+// with or without a bootloader, are in lgt_reset_flags (see below).
 // `used` keeps it: without it LTO dropped this function, so it never ran.
 void __patch_wdt(void) \
 	     __attribute__((naked)) \
@@ -101,6 +102,39 @@ void __lgt_wdt_vector_fix(void)
 	);
 }
 #endif
+
+// Save the reset flags in lgt_reset_flags (declared in Arduino.h) before
+// anything clears them: __patch_wdt below clears WDRF, and the serial
+// bootloader clears all of MCUSR. This core's optiboot passes the flags it
+// read in r2 (appStart), so: if MCUSR still has flags (no bootloader), use
+// MCUSR, else use r2 (bootloader). MCUSR itself is left as it was.
+// Only the flag bits are kept: on the LGT8F328P MCUSR bit 7 is SWDD (SWD
+// disable), not a flag, and bit 6 is reserved.
+// This runs in .init1, after __lgt_wdt_vector_fix (.init0), which jumps away
+// when a WDT interrupt (not a reset) brought us here, so only real starts
+// get here. Nothing before it touches r2, and r24 is free here.
+// .noinit: the C runtime (.init4) must not clear it. `used`: only asm writes it.
+#define LGT_RESET_FLAGS_MASK 0x3F	// PDRF OCDRF WDRF BORF EXTRF PORF
+uint8_t lgt_reset_flags __attribute__((used, section(".noinit")));
+
+void __lgt_save_reset_flags(void) \
+	     __attribute__((naked)) \
+	     __attribute__((used)) \
+	     __attribute__((section(".init1")));
+void __lgt_save_reset_flags(void)
+{
+	__asm__ __volatile__ (
+		"in   r24, %[mcusr]       \n\t"
+		"andi r24, %[flags]       \n\t"
+		"brne 1f                  \n\t"
+		"mov  r24, r2             \n\t"
+		"andi r24, %[flags]       \n\t"
+		"1:                       \n\t"
+		"sts  lgt_reset_flags, r24 \n\t"
+		:
+		: [mcusr] "I" (_SFR_IO_ADDR(MCUSR)), [flags] "M" (LGT_RESET_FLAGS_MASK)
+	);
+}
 
 #if defined(__LGT8FX8P__)
 // Turn on the E2PROM emulation (1 KB, the E2PROM library's default) before

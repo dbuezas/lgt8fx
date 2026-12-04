@@ -135,6 +135,11 @@ typedef uint8_t byte;
 void init(void);
 void initVariant(void);
 
+// The reset flags of the last reset (MCUSR bits PORF, EXTRF, BORF, WDRF,
+// OCDRF, PDRF), saved at start-up before the bootloader or the core clear
+// them, so setup() can read them with or without a bootloader. See main.cpp.
+extern uint8_t lgt_reset_flags;
+
 int atexit(void (*func)()) __attribute__((weak));
 
 void pinMode(uint8_t pin, uint8_t mode);
