@@ -18,7 +18,7 @@
 */
 
 #include "differential_amplifier.h"
-#include "wiring_analog.c"
+#include <Arduino.h>
 /** DAPCR Differential Amplifier Control Register **/
 // enable DAP |   gain  |    inverting     | non-inverting
 // DAPEN      | GA1 GA0 | DNS2  DNS1  DNS0 | DPS1 DPS0
