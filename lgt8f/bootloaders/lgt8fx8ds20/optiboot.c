@@ -301,6 +301,8 @@ uint8_t getch(void);
 static inline void getNch(uint8_t); /* "static inline" is a compiler hint to reduce code size */
 void verifySpace();
 static inline void flash_led(uint8_t);
+static void autobaud(void);
+static void pollRx(void);
 uint8_t getLen();
 static inline void watchdogReset();
 void watchdogConfig(uint8_t x);
@@ -358,13 +360,25 @@ void appStart(uint8_t rstFlags) __attribute__ ((naked));
 /*
  * Byte address where the bootloader starts. Flash writes at or above it are
  * refused: they would erase the bootloader itself (the erase unit is the
- * whole page that holds it), or the flash used by the emulated E2PROM.
+ * whole page that holds it), or a 1 KB emulated E2PROM above it.
  */
 #define BOOT_START (0x1C00)
 #ifdef VIRTUAL_BOOT_PARTITION
 #define rstVect (*(volatile uint16_t*)(RAMSTART + SPM_PAGESIZE + 4))
 #define wdtVect (*(volatile uint16_t*)(RAMSTART + SPM_PAGESIZE + 6))
 #endif
+
+/* RX pin (PD5, see PMXCR below), read by autobaud() */
+#define RX_PIN PIND
+#define RX_BIT 5
+
+/*
+ * Bytes received while the LED flashes are kept here, so the 2-byte UART
+ * buffer cannot overflow before the first command is read (avrdude sends
+ * again when no answer comes). GPIOR1 is the write index, GPIOR2 the read index.
+ */
+#define rxq ((volatile uint8_t*)(RAMSTART + SPM_PAGESIZE + 16))
+#define RXQ_MASK 63
 
 /*
  * Handle devices with up to 4 uarts (eg m1280.)  Rather inelegantly.
@@ -465,29 +479,20 @@ int main(void) {
   CLKPR = 0x01;
 #endif
 
-#if LED_START_FLASHES > 0
-  // Set up Timer 1 for timeout counter
-  TCCR1B = _BV(CS12) | _BV(CS10); // div 1024
-#endif
+  // autobaud() sets bit 0 when it has measured the first byte
+  GPIOR0 = 0;
+  GPIOR1 = 0;
+  GPIOR2 = 0;
 
-#ifndef SOFT_UART
-#if defined(__AVR_ATmega8__) || defined (__AVR_ATmega32__)
-  UCSRA = _BV(U2X); //Double speed mode USART
-  UCSRB = _BV(RXEN) | _BV(TXEN);  // enable Rx & Tx
-  UCSRC = _BV(URSEL) | _BV(UCSZ1) | _BV(UCSZ0);  // config USART; 8N1
-  UBRRL = (uint8_t)( (F_CPU + BAUD_RATE * 4L) / (BAUD_RATE * 8L) - 1 );
-#else
-  //UART_SRA = _BV(U2X0); //Double speed mode USART0
+  // Timer 1 runs at F_CPU/8: it times the LED flashes and measures the baud rate.
+  TCCR1B = _BV(CS11);
+
+  // USART on PD5 (RXD) / PD6 (TXD)
   ch = PMXCR | 0x03;
   PMXCR = 0x80;
   PMXCR = ch;
 
-  UART_SRB = _BV(RXEN0) | _BV(TXEN0);
-  UART_SRC = _BV(UCSZ00) | _BV(UCSZ01);
-  UART_SRL = (uint8_t)( F_CPU / (BAUD_RATE * 16L) - 1 );
-  //UART_SRL = (uint8_t)( (F_CPU + BAUD_RATE * 4L) / (BAUD_RATE * 8L) - 1 );
-#endif
-#endif
+  // The UART is set up by autobaud(), from the first byte avrdude sends.
 
   // Set up watchdog to trigger after 500ms
   watchdogConfig(WATCHDOG_16MS);
@@ -504,11 +509,21 @@ int main(void) {
 
 #if LED_START_FLASHES > 0
   /* Flash onboard LED to signal entering of bootloader */
-  flash_led(LED_START_FLASHES * 2);
+  flash_led(LED_START_FLASHES * 4);
 #endif
+
+  // No byte during the flashes: wait for one. No watchdog reset here, so
+  // without a byte the watchdog starts the sketch, as before.
+  while (!(GPIOR0 & 1))
+    pollRx();
 
   // page erased flag
   pmask = 0;
+
+  // autobaud() ate the first byte (STK_GET_SYNC, or 0x1c from urclock).
+  // Both only need the reply to their CRC_EOP.
+  verifySpace();
+  putch(STK_OK);
 
   /* Forever loop */
   for (;;) {
@@ -747,6 +762,13 @@ void putch(char ch) {
 uint8_t getch(void) {
   uint8_t ch;
 
+  // First the bytes kept while the LED flashed
+  ch = GPIOR2;
+  if (ch != GPIOR1) {
+    GPIOR2 = ch + 1;
+    return rxq[ch & RXQ_MASK];
+  }
+
 #ifdef LED_DATA_FLASH
   LED_PORT ^= _BV(LED);
 #endif
@@ -800,6 +822,7 @@ uint8_t getch(void) {
   return ch;
 }
 
+#ifdef SOFT_UART
 // AVR305 equation: #define UART_B_VALUE (((F_CPU/BAUD_RATE)-23)/6)
 // Adding 3 to numerator simulates nearest rounding for more accurate baud rates
 #define UART_B_VALUE (((F_CPU/BAUD_RATE)-20)/6)
@@ -816,6 +839,7 @@ void uartDelay() {
     ::[count] "M" (UART_B_VALUE)
   );
 }
+#endif
 
 void getNch(uint8_t count) {
   do getch(); while (--count);
@@ -832,16 +856,68 @@ void verifySpace() {
 }
 
 #if LED_START_FLASHES > 0
+// count is twice the number of LED toggles. Timer 1 overflows every
+// 65536 * 8 / F_CPU = 32.8 ms, and the LED toggles every 2 overflows.
 void flash_led(uint8_t count) {
   do {
-    TCNT1 = -(F_CPU/(1024*16));
     TIFR1 = _BV(TOV1);
-    while(!(TIFR1 & _BV(TOV1)));
-    LED_PORT ^= _BV(LED);
+    while(!(TIFR1 & _BV(TOV1)))
+      pollRx();
+    if (count & 1)
+      LED_PORT ^= _BV(LED);
     watchdogReset();
   } while (--count);
 }
 #endif
+
+// Measure the first byte if it is starting, unless that was done already.
+// Once measured, keep the bytes that arrive.
+void pollRx(void) {
+  if (!(GPIOR0 & 1)) {
+    if (!(RX_PIN & _BV(RX_BIT)))
+      autobaud();
+  } else if (UART_SRA & _BV(RXC0)) {
+    uint8_t i = GPIOR1;
+    rxq[i & RXQ_MASK] = UART_UDR;
+    GPIOR1 = i + 1;
+  }
+}
+
+/*
+ * Autobaud. Called when RX has just gone low: the start bit of the first
+ * byte. Timer 1 (F_CPU/8) measures from that falling edge to the next one:
+ *   '0' (0x30, STK_GET_SYNC): 5 bits low, 2 high: 7 bits.
+ *   ' ' (0x20, the CRC_EOP that follows): 6 low, 1 high: 7 bits. With urclock
+ *   a missed first byte still syncs; with -c arduino the next '0' fails
+ *   verifySpace(), so that sync is lost and avrdude retries.
+ *   0x1c (avrdude -c urclock -p lgt8f328p): 3 low, 3 high: 6 bits.
+ * The ratio of low to high tells 0x1c from the others.
+ * With U2X, UBRR = F_CPU / (8 * baud) - 1 = ticks per bit - 1.
+ * A wrong value (noise at reset, another byte) gives framing errors or
+ * bad commands, so the watchdog is never reset and it starts the sketch.
+ */
+void autobaud(void) {
+  uint16_t low, t;
+  uint8_t bits, ubrr;
+
+  TCNT1 = 0;
+  while (!(RX_PIN & _BV(RX_BIT)));
+  low = TCNT1;
+  while (RX_PIN & _BV(RX_BIT));
+  t = TCNT1;
+  bits = 7;
+  if (low < (t - low) + ((t - low) >> 1))  // low < 1.5 * high
+    bits = 6;
+  ubrr = 0xff;  // round(t / bits) - 1
+  for (t += bits / 2; t >= bits; t -= bits)
+    ubrr++;
+  // Wait for the stop bit, so the UART starts at the next start bit.
+  while (!(RX_PIN & _BV(RX_BIT)));
+  UART_SRA = _BV(U2X0);
+  UART_SRL = ubrr;
+  UART_SRB = _BV(RXEN0) | _BV(TXEN0);
+  GPIOR0 = 1;  // measured (0 after reset)
+}
 
 // Watchdog functions. These are only safe with interrupts turned off.
 void watchdogReset() {
