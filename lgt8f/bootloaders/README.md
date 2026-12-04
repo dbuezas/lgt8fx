@@ -5,6 +5,7 @@ Optiboot (stk500v1, the `arduino` protocol in avrdude) for the LGT chips:
 | Folder        | Make target    | Code at           |
 | ------------- | -------------- | ----------------- |
 | `lgt8fx8p`    | `lgt8f328p`    | 0x7400 .. 0x77FD  |
+| `lgt8fx8p`    | `lgt8f328p_e`  | below the E2PROM, see "E2PROM size" |
 | `lgt8fx8ps20` | `lgt8f328ps20` | 0x7400 .. 0x77FD  |
 | `lgt8fx8e`    | `lgt8f328d`    | 0x7400 .. 0x77FD  |
 | `lgt8fx8ds20` | `lgt8f88ds20`  | 0x1C00 .. 0x1FF9  |
@@ -21,6 +22,25 @@ refused: the bootloader replies `STK_FAILED` and avrdude stops with
 `protocol expects OK byte 0x10 but got 0x11`. The bootloader stays intact, and so does a 1 KB emulated
 E2PROM (it sits above the bootloader). A bigger E2PROM starts below 0x7400, so the bootloader does not
 protect it from a sketch that is too big.
+
+## E2PROM size (328P)
+
+`make lgt8f328p_e` builds the 328P bootloader for the other E2PROM sizes of the Tools > E2PROM size
+menu. Each one sits right below its E2PROM (which uses the top 2 KB of flash per KB) and turns the
+E2PROM on with that size, so that avrdude's E2PROM writes and the write protection match:
+
+| Target         | E2PROM | Code at          | `.hex`                      |
+| -------------- | ------ | ---------------- | --------------------------- |
+| `lgt8f328p_e0` | off    | 0x7C00 .. 0x7FFD | `optiboot_lgt8f328p_e0.hex` |
+| `lgt8f328p`    | 1 KB   | 0x7400 .. 0x77FD | `optiboot_lgt8f328p.hex`    |
+| `lgt8f328p_e2` | 2 KB   | 0x6C00 .. 0x6FFD | `optiboot_lgt8f328p_e2.hex` |
+| `lgt8f328p_e4` | 4 KB   | 0x5C00 .. 0x5FFD | `optiboot_lgt8f328p_e4.hex` |
+| `lgt8f328p_e8` | 8 KB   | 0x3C00 .. 0x3FFD | `optiboot_lgt8f328p_e8.hex` |
+
+They are the same code, built with `-DBOOT_START=<address> -DE2PROM_ECCR=<ECCR value>`. Factory
+boards have the 1 KB one, so the others must be burned with a programmer. All 4 are tested on a
+328P board: a sketch up to the menu's maximum size uploads over serial and runs, writing the whole
+E2PROM does not touch the bootloader, and the E2PROM keeps its data across uploads.
 
 ## Where the sketch starts
 

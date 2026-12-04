@@ -57,7 +57,8 @@ function generate() {
         f_osc: fOsc,
         f_cpu: `${parseInt(fOsc) / fDiv}L`,
       },
-      bootloader: { file: v("bootloader.file") },
+      // the default E2PROM size: no suffix
+      bootloader: { file: v("bootloader.file").replace("{bootloader.e2prom_suffix}", "") },
       frameworks: ["arduino"],
       name: `LGT8F${props[`${board}.menu.variant.${variant}`]}`,
       upload: {

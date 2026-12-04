@@ -199,11 +199,29 @@
 #define MAKESTR(a) #a
 #define MAKEVER(a, b) MAKESTR(a*256+b)
 
+/*
+ * Byte address where the bootloader starts, and the ECCR value that sets the
+ * emulated E2PROM. The default is the factory layout: bootloader at 0x7400,
+ * 1 KB E2PROM above it (0x7800-0x7FFF). The Makefile's lgt8f328p_e* targets
+ * put the bootloader just below a 0, 2, 4 or 8 KB E2PROM instead (it uses the
+ * top 2 KB of flash per KB). It must be a multiple of 1 KB (the erase page).
+ */
+#ifndef BOOT_START
+#define BOOT_START 0x7400
+#endif
+#ifndef E2PROM_ECCR
+#define E2PROM_ECCR 0x4C	// EEN, CP1/CP0 (reset value), ECS = 1 KB
+#endif
+#define XMAKESTR(a) MAKESTR(a)
+#if (BOOT_START) % 1024
+#error "BOOT_START must be a multiple of 1024"
+#endif
+
 #if defined (__AVR_ATmega328__) || defined(__AVR_ATmega328P__)
-// boot_code : jmp to 0x7400 (start of bootloader)
+// boot_code : jmp BOOT_START
 asm("	.section .bootv\n"
     "boot_code: .word 0x940c\n"
-    ".word 0x3a00\n");
+    ".word (" XMAKESTR(BOOT_START) ") / 2\n");
 #else
 #if #defined(__AVR_ATmega168__)
 // boot_code : jmp to 0x3c00 (start of bootloader)
@@ -377,7 +395,7 @@ void appStart(uint8_t rstFlags) __attribute__ ((naked));
  * refused: they would erase the bootloader itself (the erase unit is the
  * whole page that holds it), or a 1 KB emulated E2PROM above it.
  */
-#define BOOT_START (0x7400)
+// (BOOT_START is set at the top of this file)
 
 /* RX pin, read by autobaud() */
 #define RX_PIN PIND
@@ -515,9 +533,9 @@ int main(void) {
   CLKPR = 0x80;
   CLKPR = 0x01;
 
-  // enable 1KB E2PROM (for LGT8F328P)
+  // E2PROM as the bootloader was built for (1 KB by default)
   ECCR = 0x80;
-  ECCR = 0x4C;
+  ECCR = E2PROM_ECCR;
 
   // autobaud() sets bit 0 when it has measured the first byte
   GPIOR0 = 0;
@@ -662,17 +680,17 @@ int main(void) {
 	// The erase took the jump to the bootloader at address 0 with it. Put it
 	// back now, in case this session never writes page 0: without it, the
 	// bootloader could not start after the next reset.
-	// (jmp 0x7400)
+	// (jmp BOOT_START)
 	EEARH = 0;
 	EEARL = 0; EEDR = 0x0c;
 	EEARL = 1; EEDR = 0x94;
 	EEARL = 2; EEDR = 0x00;
-	EEARL = 3; EEDR = 0x3a;
+	EEARL = 3; EEDR = (BOOT_START) >> 9;
 	EEARL = 0;
 	EECR = 0xA4;
 	EECR = 0xA2;
 	ECCR = 0x80;
-	ECCR = 0x4C;
+	ECCR = E2PROM_ECCR;
 	EEARH = address >> 8;
 	pmask = 1;  // erased in this session
       }
@@ -737,8 +755,8 @@ int main(void) {
 	    "cpi  r30, lo8(%[b4])   \n\t"
 	    "brne 1b                \n\t"
 	    // Add the jump to the bootloader at the RESET vector:
-	    // jmp 0x7400 = 0c 94 00 3a (Z is buff + 4 here)
-	    "ldi  r24, 0x3a         \n\t"
+	    // jmp BOOT_START = 0c 94 00 hi8(BOOT_START / 2) (Z is buff + 4 here)
+	    "ldi  r24, %[bh]        \n\t"
 	    "st   -Z, r24           \n\t"
 	    "st   -Z, __zero_reg__  \n\t"
 	    "ldi  r24, 0x94         \n\t"
@@ -746,7 +764,7 @@ int main(void) {
 	    "ldi  r24, 0x0c         \n\t"
 	    "st   -Z, r24           \n\t"
 	    : "+z" (zp), "+x" (xp)
-	    : [n1] "i" (buff + APP_VECT_NEW + 1), [b4] "i" (buff + 4), [old] "I" (APP_VECT_OLD), [new] "i" (APP_VECT_NEW)
+	    : [n1] "i" (buff + APP_VECT_NEW + 1), [b4] "i" (buff + 4), [old] "I" (APP_VECT_OLD), [new] "i" (APP_VECT_NEW), [bh] "M" ((BOOT_START) >> 9)
 	    : "r18", "r24", "r25", "memory"
 	  );
 	}

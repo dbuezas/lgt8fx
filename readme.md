@@ -140,6 +140,22 @@ as soon as the sketch writes to the E2PROM, so serial uploads stop working: uplo
 serial uploads. With "Off" the bootloader still takes its place, so the limit stays 29696 for serial
 uploads.
 
+On the 328P, the "bootloader at ..." options move the serial bootloader just below the E2PROM, so
+serial uploads keep working with any size. Burn the bootloader once (Tools > Burn Bootloader, with a
+programmer such as LarduinoISP) after picking one of them:
+
+| E2PROM | Bootloader at | Max sketch size | File |
+|---|---|---|---|
+| Off | 0x7C00 | 31744 | `optiboot_lgt8f328p_e0.hex` |
+| 2 KB | 0x6C00 | 27648 | `optiboot_lgt8f328p_e2.hex` |
+| 4 KB | 0x5C00 | 23552 | `optiboot_lgt8f328p_e4.hex` |
+| 8 KB | 0x3C00 | 15360 | `optiboot_lgt8f328p_e8.hex` |
+
+Keep the same option for every upload to that board: a sketch built for another size can erase the
+moved bootloader (with 1 KB, for example, the E2PROM covers 0x7C00). Factory boards come with the
+1 KB layout (bootloader at 0x7400). These options are for the 328P only: on the 328D and the SSOP20,
+Burn Bootloader fails because there is no such file.
+
 Calling `lgt_eeprom_init()` with more than the menu's size uses flash that the build did not reserve
 (it may hold the sketch or the bootloader).
 

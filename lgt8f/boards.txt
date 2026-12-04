@@ -19,6 +19,8 @@ menu.e2prom=E2PROM size
 328.upload.maximum_data_size=2048
 328.upload.maximum_size=29696
 328.bootloader.tool=avrdude
+# set by the "E2PROM size" options that move the bootloader
+328.bootloader.e2prom_suffix=
 328.bootloader.high_fuses=0xff
 328.bootloader.low_fuses=0xff
 328.bootloader.extended_fuses=0xff
@@ -46,6 +48,25 @@ menu.e2prom=E2PROM size
 328.menu.e2prom.8k=8 KB (programmer upload only: erases the serial bootloader)
 328.menu.e2prom.8k.build.e2prom_kb=8
 328.menu.e2prom.8k.upload.maximum_size=16384
+# The same sizes with the serial bootloader moved just below the E2PROM
+# (bootloaders/lgt8fx8p/optiboot_lgt8f328p_e*.hex, 328P only). Burn it once
+# with Tools > Burn Bootloader; then serial uploads work again.
+328.menu.e2prom.off_boot=Off, bootloader at 0x7C00 (328P, burn bootloader first)
+328.menu.e2prom.off_boot.build.e2prom_kb=0
+328.menu.e2prom.off_boot.upload.maximum_size=31744
+328.menu.e2prom.off_boot.bootloader.e2prom_suffix=_e0
+328.menu.e2prom.2k_boot=2 KB, bootloader at 0x6C00 (328P, burn bootloader first)
+328.menu.e2prom.2k_boot.build.e2prom_kb=2
+328.menu.e2prom.2k_boot.upload.maximum_size=27648
+328.menu.e2prom.2k_boot.bootloader.e2prom_suffix=_e2
+328.menu.e2prom.4k_boot=4 KB, bootloader at 0x5C00 (328P, burn bootloader first)
+328.menu.e2prom.4k_boot.build.e2prom_kb=4
+328.menu.e2prom.4k_boot.upload.maximum_size=23552
+328.menu.e2prom.4k_boot.bootloader.e2prom_suffix=_e4
+328.menu.e2prom.8k_boot=8 KB, bootloader at 0x3C00 (328P, burn bootloader first)
+328.menu.e2prom.8k_boot.build.e2prom_kb=8
+328.menu.e2prom.8k_boot.upload.maximum_size=15360
+328.menu.e2prom.8k_boot.bootloader.e2prom_suffix=_e8
 
 # Arduino as ISP
 328.menu.arduino_isp.disable=64 (normal)
@@ -84,27 +105,27 @@ menu.e2prom=E2PROM size
 # Variants
 328.menu.variant.modelP=328P-LQFP32 (e.g. MiniEVB nano-style or WAVGAT)
 328.menu.variant.modelP.bootloader.path=lgt8fx8p
-328.menu.variant.modelP.bootloader.file=lgt8fx8p/optiboot_lgt8f328p.hex
+328.menu.variant.modelP.bootloader.file=lgt8fx8p/optiboot_lgt8f328p{bootloader.e2prom_suffix}.hex
 328.menu.variant.modelP.build.variant=lgt8fx8p
 
 328.menu.variant.modelP48=328P-LQFP48 MiniEVB
 328.menu.variant.modelP48.bootloader.path=lgt8fx8p
-328.menu.variant.modelP48.bootloader.file=lgt8fx8p/optiboot_lgt8f328p.hex
+328.menu.variant.modelP48.bootloader.file=lgt8fx8p/optiboot_lgt8f328p{bootloader.e2prom_suffix}.hex
 328.menu.variant.modelP48.build.variant=lgt8fx8p48
 
 328.menu.variant.modelP-wemos-TTGO-XI=328P-LQFP32 wemos-TTGO-XI
 328.menu.variant.modelP-wemos-TTGO-XI.bootloader.path=lgt8fx8p
-328.menu.variant.modelP-wemos-TTGO-XI.bootloader.file=lgt8fx8p/optiboot_lgt8f328p.hex
+328.menu.variant.modelP-wemos-TTGO-XI.bootloader.file=lgt8fx8p/optiboot_lgt8f328p{bootloader.e2prom_suffix}.hex
 328.menu.variant.modelP-wemos-TTGO-XI.build.variant=lgt8fx8p-wemos-TTGO-XI
 
 328.menu.variant.modelD=328D (rare)
 328.menu.variant.modelD.bootloader.path=lgt8fx8e
-328.menu.variant.modelD.bootloader.file=lgt8fx8e/optiboot_lgt8f328d_intosc.hex
+328.menu.variant.modelD.bootloader.file=lgt8fx8e/optiboot_lgt8f328d_intosc{bootloader.e2prom_suffix}.hex
 328.menu.variant.modelD.build.variant=lgt8fx8e
 
 328.menu.variant.modelP_SSOP20=328P-SSOP20 (e.g. green pseudo pro mini)
 328.menu.variant.modelP_SSOP20.bootloader.path=lgt8fx8ps20
-328.menu.variant.modelP_SSOP20.bootloader.file=lgt8fx8ps20/optiboot_lgt8f328ps20.hex
+328.menu.variant.modelP_SSOP20.bootloader.file=lgt8fx8ps20/optiboot_lgt8f328ps20{bootloader.e2prom_suffix}.hex
 328.menu.variant.modelP_SSOP20.build.variant=lgt8fx8ps20
 
 # Upload Speeds
