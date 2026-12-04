@@ -45,6 +45,10 @@
 #define	PM_E2P_ON	0xFBFF
 #define	PM_WDT_ON	0xDFFF
 
+// period_t is also defined, identically, in lgt_LowPower.h: define it only
+// once, so a sketch can include both libraries.
+#ifndef LGT_PERIOD_T_DEFINED
+#define LGT_PERIOD_T_DEFINED
 enum period_t {
 	SLEEP_64MS = 0,
 	SLEEP_128MS,
@@ -58,6 +62,7 @@ enum period_t {
 	SLEEP_32S,
 	SLEEP_FOREVER = 0xFF
 };
+#endif
 
 enum pmu_t {
 	PM_IDLE,
