@@ -20,6 +20,14 @@ fs.writeFileSync(
     .replace(/^version=.*$/m, `version=${newVersion}`)
 );
 
+// The same zip is also the PlatformIO platform (lgt8f/platform.json): give it
+// the same version, and regenerate its boards from boards.txt.
+const platformJson = `${folder}/platform.json`;
+const pio = JSON.parse(fs.readFileSync(platformJson, "utf8"));
+pio.version = newVersion;
+fs.writeFileSync(platformJson, JSON.stringify(pio, null, 2) + "\n");
+require("./platformio-boards.js")();
+
 const archiveFileName = `${folder}-${newVersion}.zip`;
 // The zip goes to dist/ (ignored by git): it is uploaded to the GitHub
 // release, never committed.
