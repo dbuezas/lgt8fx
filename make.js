@@ -12,13 +12,17 @@ const [major, minor, patch] = platforms[0].version.split(".");
 const newVersion = [major, minor, parseFloat(patch) + 1].join(".");
 
 const archiveFileName = `${folder}-${newVersion}.zip`;
-execSync(`zip -r ${archiveFileName} ${folder}`);
-console.warn(`zipped ${archiveFileName}`);
-const size = fs.statSync(archiveFileName).size.toString();
+// The zip goes to dist/ (ignored by git): it is uploaded to the GitHub
+// release, never committed.
+const archivePath = `dist/${archiveFileName}`;
+fs.mkdirSync("dist", { recursive: true });
+execSync(`zip -r ${archivePath} ${folder}`);
+console.warn(`zipped ${archivePath}`);
+const size = fs.statSync(archivePath).size.toString();
 console.warn(`size ${size}`);
 const checksum =
   "SHA-256:" +
-  execSync(`shasum -a 256 ${archiveFileName}`).toString().split(" ")[0];
+  execSync(`shasum -a 256 ${archivePath}`).toString().split(" ")[0];
 console.warn(`checksum ${checksum}`);
 
 platforms.unshift({
