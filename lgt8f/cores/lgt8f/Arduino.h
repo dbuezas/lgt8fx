@@ -497,6 +497,13 @@ __inline__ void delayMicroseconds(double us)
 
     uint16_t tmp0;
     uint16_t tmp1 = us;
+    // The loop below counts down a 16-bit value and stops at 0, so a count
+    // of 0 would wrap around and wait 65536 loops (~16 ms at 32 MHz). The
+    // count is us times a multiplier that depends on F_CPU (1 to 5), so at
+    // run time us can be at most 65535 / multiplier: 13107 at 25-30 MHz,
+    // 16383 at 32, 24, 20, 16 and 12 MHz, 32767 at 8 MHz. Use delay() for
+    // longer waits.
+    if (tmp1 == 0) return;
     __asm__ volatile(
                 // Movw compensates for the missing cycle in
                 // the last brne below, and also prevents the
