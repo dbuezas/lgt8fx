@@ -22,12 +22,17 @@
 #include <Arduino.h>
 
 #if defined(__LGT8FX8E__) || defined(__LGT8FX8P__)
+// After a WDT reset the WDT keeps running, so turn it off before the sketch
+// starts (the serial bootloader does this too, but not every sketch has one).
+// Only WDRF is cleared, so setup() can still read the other reset flags.
+// `used` keeps it: without it LTO dropped this function, so it never ran.
 void __patch_wdt(void) \
 	     __attribute__((naked)) \
+	     __attribute__((used)) \
 	     __attribute__((section(".init3")));
 void __patch_wdt(void)
 {
-	MCUSR = 0;
+	MCUSR &= ~(1 << WDRF);
 	wdt_disable();
 }
 
