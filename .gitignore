@@ -1,0 +1,9 @@
+# Release zips: built by make.js and uploaded to the GitHub release, never committed
+/lgt8f-*.zip
+/dist/
+
+# Build outputs
+*.o
+
+# macOS
+.DS_Store
