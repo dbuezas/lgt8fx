@@ -146,7 +146,7 @@
 	
 #else
 	
-	#define lgt_eeprom_init(x)
+	static inline void lgt_eeprom_init( uint8_t = 1 ) {}
 	
 	int lgt_eeprom_size( bool theoretical = false );
 	
@@ -225,9 +225,12 @@
 
 			int size( bool theoretical = false ) { return lgt_eeprom_size( theoretical ); }
 			
+			// Sizes above 1 KB use more flash below the E2PROM area (2 KB -> 4 KB, ...).
+			// With the serial bootloader at 0x7400 that overwrites the bootloader and the
+			// end of the sketch on the first write. See the note at the top of this file.
 			uint16_t change_size( uint8_t number_of_1KB_pages ) 
 			{ 
-				lgt_eeprom_size( number_of_1KB_pages ); 
+				lgt_eeprom_init( number_of_1KB_pages ); 
 				return lgt_eeprom_size(false); 
 			}
 		};
@@ -252,9 +255,12 @@
 
 			int size( bool theoretical = false ) { return lgt_eeprom_size( theoretical ); }
 			
+			// Sizes above 1 KB use more flash below the E2PROM area (2 KB -> 4 KB, ...).
+			// With the serial bootloader at 0x7400 that overwrites the bootloader and the
+			// end of the sketch on the first write. See the note at the top of this file.
 			uint16_t change_size( uint8_t number_of_1KB_pages ) 
 			{ 
-				lgt_eeprom_size( number_of_1KB_pages ); 
+				lgt_eeprom_init( number_of_1KB_pages ); 
 				return lgt_eeprom_size(false); 
 			}
 		};
@@ -408,9 +414,12 @@ struct EEPROMClass
 		return t;
 	}
 
+	// Sizes above 1 KB use more flash below the E2PROM area (2 KB -> 4 KB, ...).
+	// With the serial bootloader at 0x7400 that overwrites the bootloader and the
+	// end of the sketch on the first write. See the note at the top of this file.
 	uint16_t change_size( uint8_t number_of_1KB_pages ) 
 	{ 
-		lgt_eeprom_size( number_of_1KB_pages ); 
+		lgt_eeprom_init( number_of_1KB_pages ); 
 		return lgt_eeprom_size(false); 
 	}
 
