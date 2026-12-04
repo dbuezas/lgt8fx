@@ -189,9 +189,9 @@ ADTS[2:0]			Trigger source
 /*
 ADCSRD--ADC control register D
 //----------------------------------------------------------------
-6		BGEN	Internal reference globe control enable, 1=enable
+7		BGEN	Internal reference global enable, 1=enable
 //----------------------------------------------------------------
-5		REFS2	In combination with REFS in ADMUX register, used
+6		REFS2	In combination with REFS in ADMUX register, used
 to select reference voltage of ADC conversion, referring to
 definition of REFS in ADMUX.
 //----------------------------------------------------------------
