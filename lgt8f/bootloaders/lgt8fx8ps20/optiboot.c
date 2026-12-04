@@ -399,8 +399,25 @@ void appStart(uint8_t rstFlags) __attribute__ ((naked));
 #define ERASE_END (0x8000)
 #endif
 #ifdef VIRTUAL_BOOT_PARTITION
-// The sketch's own bytes 0-3 (reset vector) and 24-27 (WDT vector)
+// For verify: the sketch's own bytes of the reset vector (0-3), the WDT
+// vector (0x18-0x1B) and vector 26 (0x68-0x6B); one of the last two now
+// holds the reset jump (see APP_VECT_NEW). Interleaved: byte i of each is
+// at 3*i, 3*i+1 and 3*i+2. 12 bytes, up to the rx queue at +16.
 #define savedVect ((volatile uint8_t*)(RAMSTART + SPM_PAGESIZE + 4))
+/*
+ * The reset vector jumps to the bootloader, so the sketch's reset jump is
+ * moved to another vector, and appStart() jumps there. Vector 26 (byte
+ * 0x68) is reserved on the LGT8F328P (datasheet: 保留), and every sketch
+ * built with this core has a jmp there (main.cpp adds vectors 26-29). So
+ * when the sketch has a jmp at 0x68, its reset jump goes there, and the WDT
+ * vector (6, byte 0x18) keeps the sketch's own ISR(WDT_vect) (#336, #317).
+ * Other sketches (no jmp at 0x68, e.g. a 26-vector table) keep the old
+ * place, the WDT vector. The choice is read back from the flash: after the
+ * patch, 0x68 holds a jmp exactly when it did before.
+ */
+#define APP_VECT_NEW 0x68
+#define APP_VECT_OLD 0x18
+
 #endif
 
 /*
@@ -697,18 +714,40 @@ int main(void) {
 	  // This is the reset vector page. We need to live-patch the code so the
 	  // bootloader runs.
 	  //
-	  // Move RESET vector to WDT vector
-	  for (bval = 0; bval < 4; bval++) {
-	    savedVect[bval] = buff[bval];
-	    savedVect[bval + 4] = buff[bval + 24];
-	    buff[bval + 24] = buff[bval];
-	  }
-
-	  // Add jump to bootloader at RESET vector
-	  buff[0] = 0x0c;
-	  buff[1] = 0x94; // jmp 
-	  buff[2] = 0x00;
-	  buff[3] = 0x3a; // 0x7400 (0x3a00) 
+	  // Move the RESET vector to vector 26, or to the WDT vector (see APP_VECT_NEW)
+	  uint8_t *zp = buff, *xp = (uint8_t *)savedVect;
+	  // (in asm: ldd reaches only 63 bytes, and the C version was ~20 bytes bigger)
+	  __asm__ __volatile__ (
+	    "lds  r25, %[n1]        \n\t" // 0x94 if vector 26 holds a jmp
+	    "1: ld r24, Z           \n\t" // reset vector byte
+	    "ldd  r18, Z + %[old]   \n\t"
+	    "st   X+, r24           \n\t"
+	    "st   X+, r18           \n\t"
+	    "cpi  r25, 0x94         \n\t"
+	    "breq 2f                \n\t"
+	    "std  Z + %[old], r24   \n\t" // no jmp at vector 26: use the WDT vector
+	    "2: adiw r30, %[new] / 2 \n\t"
+	    "ldd  r18, Z + %[new] / 2 \n\t"
+	    "st   X+, r18           \n\t"
+	    "cpi  r25, 0x94         \n\t"
+	    "brne 3f                \n\t"
+	    "std  Z + %[new] / 2, r24 \n\t" // jmp at vector 26: use it
+	    "3: sbiw r30, %[new] / 2 - 1 \n\t"
+	    "cpi  r30, lo8(%[b4])   \n\t"
+	    "brne 1b                \n\t"
+	    // Add the jump to the bootloader at the RESET vector:
+	    // jmp 0x7400 = 0c 94 00 3a (Z is buff + 4 here)
+	    "ldi  r24, 0x3a         \n\t"
+	    "st   -Z, r24           \n\t"
+	    "st   -Z, __zero_reg__  \n\t"
+	    "ldi  r24, 0x94         \n\t"
+	    "st   -Z, r24           \n\t"
+	    "ldi  r24, 0x0c         \n\t"
+	    "st   -Z, r24           \n\t"
+	    : "+z" (zp), "+x" (xp)
+	    : [n1] "i" (buff + APP_VECT_NEW + 1), [b4] "i" (buff + 4), [old] "I" (APP_VECT_OLD), [new] "i" (APP_VECT_NEW)
+	    : "r18", "r24", "r25", "memory"
+	  );
 	}
 #endif
       	// Write from programming buffer
@@ -755,22 +794,36 @@ int main(void) {
 	     ch = 0xff;
 	   else
 #endif
-	   // Undo vector patch in bottom page so verify passes
-	   if (address < 4)			ch = savedVect[address];
-	   else if ((uint16_t)(address - 24) < 4)	ch = savedVect[address - 20];
-	   else {
-	   // read a Flash byte and increment the address
-	#if defined(RAMPZ)
-	   // Since RAMPZ should already be set, we need to use EPLM directly.
-	   // read a Flash and increment the address (may increment RAMPZ)
-	   __asm__ ("elpm %0,Z\n" : "=r" (ch) : "z" (address));
-	#else
-	   // read a Flash byte and increment the address
-	   __asm__ ("lpm %0,Z\n" : "=r" (ch) : "z" (address));
-	   //ch = *((uint8_t *)(0x4000 + address));
-	#endif
+	   // Undo the vector patch in the bottom page, so verify passes.
+	   // Flash byte, or the saved one for the 4-byte blocks at 0, 0x18 and
+	   // 0x68 (in asm: the C version was ~20 bytes bigger). No RAMPZ here.
+	   __asm__ (
+	     "lpm  %[ch], Z           \n\t"
+	     "tst  r31                \n\t" // above 0xFF: flash
+	     "brne 1f                 \n\t"
+	     "mov  r26, r30           \n\t"
+	     "andi r26, 3             \n\t" // index in the block
+	     "mov  r27, r26           \n\t"
+	     "lsl  r26                \n\t"
+	     "add  r26, r27           \n\t" // 3 * index (interleaved)
+	     "mov  r27, r30           \n\t"
+	     "andi r27, 0xfc          \n\t" // block
+	     "breq 2f                 \n\t" // 0x00: savedVect[3i]
+	     "subi r26, -1            \n\t"
+	     "cpi  r27, %[old]        \n\t"
+	     "breq 2f                 \n\t" // 0x18: savedVect[3i+1]
+	     "subi r26, -1            \n\t"
+	     "cpi  r27, %[new]        \n\t"
+	     "brne 1f                 \n\t" // 0x68: savedVect[3i+2]
+	     "2: subi r26, lo8(-(%[sv])) \n\t" // no carry: savedVect + 11 < 0x100 in its page
+	     "ldi  r27, hi8(%[sv])    \n\t"
+	     "ld   %[ch], X           \n\t"
+	     "1:                      \n\t"
+	     : [ch] "=&r" (ch)
+	     : "z" (address), [sv] "i" (savedVect), [old] "M" (APP_VECT_OLD), [new] "M" (APP_VECT_NEW)
+	     : "r26", "r27"
+	   );
 #endif
-	   }
 	   address++;
            putch(ch);
          } while (--length);
@@ -1011,14 +1064,25 @@ void appStart(uint8_t rstFlags) {
   watchdogConfig(WATCHDOG_OFF);
   __asm__ __volatile__ (
 #ifdef VIRTUAL_BOOT_PARTITION
-    // Jump to WDT vector
-    "ldi r30,0x0c\n"
+    // Jump to the vector that holds the sketch's reset jump: vector 26 if
+    // it holds a jmp (0c 94 xx xx: testing the 0x94 is enough), else the
+    // WDT vector. See APP_VECT_NEW.
+    "ldi r30, %[hi]\n"
     "clr r31\n"
+    "lpm r24, Z\n"
+    "ldi r30, %[old]\n"
+    "cpi r24, 0x94\n"
+    "brne 1f\n"
+    "ldi r30, %[new]\n"
+    "1:\n"
 #else
     // Jump to RST vector
     "clr r30\n"
     "clr r31\n"
 #endif
     "ijmp\n"
+#ifdef VIRTUAL_BOOT_PARTITION
+    :: [hi] "M" (APP_VECT_NEW + 1), [old] "M" (APP_VECT_OLD / 2), [new] "M" (APP_VECT_NEW / 2)
+#endif
   );
 }
