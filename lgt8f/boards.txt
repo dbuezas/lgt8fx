@@ -88,9 +88,9 @@ menu.upload_speed=Upload speed
 328.menu.variant.modelP_SSOP20.build.variant=lgt8fx8ps20
 
 # Upload Speeds
-328.menu.upload_speed.57600=57600
+328.menu.upload_speed.57600=57600 (this core's bootloader)
 328.menu.upload_speed.57600.upload.speed=57600
-328.menu.upload_speed.115200=115200
+328.menu.upload_speed.115200=115200 (some factory bootloaders)
 328.menu.upload_speed.115200.upload.speed=115200
-328.menu.upload_speed.19200=19200
+328.menu.upload_speed.19200=19200 (some factory bootloaders)
 328.menu.upload_speed.19200.upload.speed=19200
