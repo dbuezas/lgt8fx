@@ -68,6 +68,7 @@ Tutorials and details about this board:
 - [x] [Support for interrupts on all timers and comparators](https://github.com/dbuezas/lgt8fx/pull/40) (by [#jayzakk](https://github.com/jayzakk))
 - [x] [Arduino EEPROM API](https://github.com/dbuezas/lgt8fx/pull/64) (by [#SuperUserNameMan](https://github.com/SuperUserNameMan)
 - [ ] Lock bits. It seems this micro controller doesn't have flash lock bits.
+- [ ] V-USB (`VUsbKeyboard`, `VUsbMouse`, `VUsbDevice`, `usbdrv`): bundled, but untested on the LGT. Its assembly code counts ATmega328P cycles, and the LGT runs many instructions in fewer cycles, so the USB bit timing is most likely wrong. It only builds at 12 or 16 MHz, and V-USB needs a crystal at those clocks: pick External 12MHz or External 16MHz with divider 1 (internal 32 MHz /2 compiles, but the RC oscillator is not accurate enough).
 
 # Timers
 This chip has more timers, each with more features than the atmega328p.
