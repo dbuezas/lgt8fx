@@ -22,6 +22,7 @@
  ******************************************************************************/
 
 #include "PMU.h"
+#include <util/delay_basic.h>
 
 /******************************************************************************
  * Definitions
@@ -168,23 +169,29 @@ void PowerControl::resume(pmu_t mode, period_t period)
 		// LDO recovery
 		LGT_TIMED_WRITE(LDOCR, ldocr_reg);
 
-		// CLKPR recovery 
-		LGT_TIMED_WRITE(CLKPR, clkpr_reg);
-
-		// now is working by 32k clock
-		// waiting for crystal stable if needed
+		// Still on the 32 kHz RC, undivided (clock_switch()), with interrupts
+		// off: wait for the crystal if needed with a counted loop. delay()
+		// needs the timer0 interrupt and F_CPU, so it never returned here.
+		// _delay_loop_2: 4 cycles per count, 800 * 4 = 3200 cycles = 100 ms.
 		if((pmcr_reg & 0x20) == 0x20) {
-			delay(100);
+			_delay_loop_2(800);
 		}
+
+		// CLKPR recovery
+		LGT_TIMED_WRITE(CLKPR, clkpr_reg);
 
 		// restore system clock settings
 		LGT_TIMED_WRITE(PMCR, pmcr_reg);
 	}
 
-	// restore WDT in case of period mode
+	// restore WDT in case of period mode: WDCE|WDE, then the value within
+	// 4 cycles (interrupts are still off here, see sleep()). wdr first and
+	// the same prescaler bits in both writes, as in enable_wdt(): changing
+	// them while the counter runs can give an early timeout.
 	if(period != SLEEP_FOREVER) {
-		btmp = wdtcr_reg | 0x10;
-		WDTCSR = btmp;
+		btmp = wdtcr_reg & ~0x10;
+		asm ("wdr");
+		WDTCSR = 0x18 | btmp;
 		WDTCSR = btmp;
 	}
 }
