@@ -41,7 +41,4 @@ static const uint8_t DAC0 = 4;
 #undef NUM_ANALOG_INPUTS
 #define NUM_ANALOG_INPUTS	12 
 
-#undef NUM_DIGITAL_PINS
-#define	NUM_DIGITAL_PINS	40
-
 #endif
