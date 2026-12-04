@@ -45,6 +45,19 @@ This is an implementation of LGT8Fx8P ISP download protocol. You can make arduin
    4. With everything wired, in the menu go to `Sketch`/`Upload using Programmer` (alternatively hold shift while clicking the upload button)
    5. Congratulations! the sketch is now uploaded without a bootloader! Uploading via serial should't be possible anymore on that board (unless you Burn the bootloader again)
 
+### Recover a board that does not answer
+Sometimes neither a serial upload nor the programmer reaches the target, for example when the sketch puts it into deep sleep (DPS2) right after start-up, or when it turns off SWD (the datasheet says to hold RESET low at power-on in that case). The datasheet says a wake from DPS2 is the same as a power-on, and on my board the bootloader then skipped its wait, so the reset button did not help.
+
+   1. Unplug the target's USB and its `VCC` wire. Leave `GND`, `SWD`, `SWC` and `RST` connected.
+   2. Put a 1 kΩ resistor in the `RST` wire (D10 → RST). The programmer drives `RST` high for about 20 ms, and the held button would short that pin to GND. (I did it once without the resistor and nothing broke, but the pin is out of its rating for those 20 ms.)
+   3. Hold the target's reset button.
+   4. While holding it, connect `VCC` again. The target now starts in reset and does not run the sketch.
+   5. Still holding the button, click **Burn Bootloader** (programmer **AVR ISP**). It erases the chip and writes the bootloader.
+   6. Release the button. The board takes serial uploads again.
+
+### Deep sleep after programming through SWD
+After the programmer has written the chip, the sleep modes ADC noise reduction, Save, DPS0 and DPS1 may return at once instead of sleeping, until the target is powered off (unplug it for a few seconds). Idle mode is not affected; I did not test DPS2. I saw this on my board; a reset was not enough.
+
 ## Guide
 
 [wolles](https://wolles-elektronikkiste.de/en/lgt8f328p-lqfp32-boards#larduinoisp)
