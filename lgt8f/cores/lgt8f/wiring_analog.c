@@ -64,9 +64,7 @@ void analogReference(uint8_t mode)
 	if(analog_reference == EXTERNAL) {
 		DACON = (DACON & 0x0C) | 0x1;
 		if((PMX2 & 0x2) == 0x2) {
-			GPIOR0 = PMX2 & 0xfd;
-			PMX2 = 0x80; 
-			PMX2 = GPIOR0;
+			LGT_TIMED_WRITE(PMX2, PMX2 & 0xfd);
 		}
 	} else if(analog_reference == DEFAULT) {
 		DACON &= 0x0C;

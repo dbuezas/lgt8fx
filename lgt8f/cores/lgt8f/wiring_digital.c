@@ -35,14 +35,10 @@ void pinMode(uint8_t pin, uint8_t mode)
 #if defined(__LGT8FX8E__)
 	if(mode == ANALOG) {
 		if(pin == DAC0) {
-			GPIOR0 = IOCR | 0x08;
-			IOCR = 0x80;
-			IOCR = GPIOR0;
+			LGT_TIMED_WRITE(IOCR, IOCR | 0x08);
 			ACSR |= 0x40;		
 		} else if(pin == DAC1) {
-			GPIOR0 = IOCR | 0x10;
-			IOCR = 0x80;
-			IOCR = GPIOR0;
+			LGT_TIMED_WRITE(IOCR, IOCR | 0x10);
 			AC1SR |= 0x40;
 		}
 	}
@@ -52,12 +48,15 @@ void pinMode(uint8_t pin, uint8_t mode)
 	} else if(pin == DAC0) {
 		DACON = 0x3;	// disable DAC
 	} else if(pin == E0 || pin == E2) {
+		// disable SWD/SWC for E0/E2: SWDD changes only when written twice
+		// within 4 cycles, so hold interrupts off in between
+		uint8_t oldSREG = SREG;
+		cli();
 		MCUSR = 0xff;
-		MCUSR = 0xff;	// disable SWD/SWC for E0/E2	
+		MCUSR = 0xff;
+		SREG = oldSREG;
 	} else if(pin == E6) {
-		GPIOR0 = PMX2 | 0x2;
-		PMX2 = 0x80;	
-		PMX2 = GPIOR0;	// enable PE6 for GPIO
+		LGT_TIMED_WRITE(PMX2, PMX2 | 0x2);	// enable PE6 for GPIO
 	}
 #endif
 
