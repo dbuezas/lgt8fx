@@ -107,6 +107,59 @@ static const uint8_t A10 = 25;
 #endif
 #endif
 
+// Port pin names, as in MiniCore: PIN_PB0 is the Arduino pin number of PB0.
+#define PIN_PD0	0
+#define PIN_PD1	1
+#define PIN_PD2	2
+#define PIN_PD3	3
+#define PIN_PD4	4
+#define PIN_PD5	5
+#define PIN_PD6	6
+#define PIN_PD7	7
+#define PIN_PB0	8
+#define PIN_PB1	9
+#define PIN_PB2	10
+#define PIN_PB3	11
+#define PIN_PB4	12
+#define PIN_PB5	13
+#define PIN_PC0	14
+#define PIN_PC1	15
+#define PIN_PC2	16
+#define PIN_PC3	17
+#define PIN_PC4	18
+#define PIN_PC5	19
+#if defined(__LGT8FX8E__) || defined(__LGT8FX8P__)
+#define PIN_PE1	20
+#define PIN_PE3	21
+#if defined(__LGT8FX8P48__)
+#define PIN_PB6	22
+#define PIN_PC7	23
+#define PIN_PF0	24
+#define PIN_PE6	25
+#define PIN_PE7	26
+#define PIN_PB7	27
+#define PIN_PC6	28
+#define PIN_PE0	29
+#define PIN_PE2	30
+#define PIN_PE4	31
+#define PIN_PE5	32
+#define PIN_PF1	33
+#define PIN_PF2	34
+#define PIN_PF3	35
+#define PIN_PF4	36
+#define PIN_PF5	37
+#define PIN_PF6	38
+#define PIN_PF7	39
+#else
+#define PIN_PE0	22
+#define PIN_PE2	23
+#define PIN_PE4	24
+#define PIN_PE6	25
+#define PIN_PE5	26
+#define PIN_PC6	27
+#endif
+#endif
+
 #define D0	0	/* PD0 */
 #define D1	1	/* PD1 */
 #define D2	2	/* PD2 */
@@ -123,13 +176,6 @@ static const uint8_t A10 = 25;
 #define D12	12	/* PB4 */
 #define D13	13	/* PB5 */
 
-#define C0	14
-#define C1	15
-#define C2	16
-#define C3	17
-#define C4	18
-#define C5	19
-
 #define D14	14	/* PC0 */
 #define D15	15	/* PC1 */
 #define D16	16	/* PC2 */
@@ -138,33 +184,14 @@ static const uint8_t A10 = 25;
 #define D19	19	/* PC5 */
 
 #if defined(__LGT8FX8E__) || defined(__LGT8FX8P__)
-#define E1	20	/* A6 */
-#define E3	21	/* A7 */
 #define D20	20	/* A6 */
 #define D21	21	/* A7 */
 #if defined(__LGT8FX8P48__)
-#define C7	23
-#define	F0	24
-#define	E6	25
-#define	E7	26
 #define D22 	22	/* PB6 */
 #define D23 	23	/* A8 - PC7 */
 #define D24 	24	/* A9 - PF0 */
 #define D25 	25	/* A10 - PE6 */
 #define D26 	26	/* A11 - PE7 */
-#define	C6	28
-#define E0	29 
-#define E2	30
-#define E4	31
-#define E5	32
-#define	F1	33
-#define	F2	34
-#define	F3	35
-#define	F4	36
-#define	F5	37
-#define	F6	38
-#define	F7	39
-
 #define D27	27	/* PB7 */
 #define	D28	28	/* PC6 */
 #define D29	29 	/* PE0 */
@@ -179,20 +206,51 @@ static const uint8_t A10 = 25;
 #define	D38	38	/* PF6 */
 #define	D39	39	/* PF7 */
 #else
-#define E0	22
-#define E2	23
-#define E4	24
-#define E5	26
-#define E6	25
-
 #define D22	22 	/* PE0 */
 #define D23	23	/* PE2 */
 #define D24	24	/* PE4 */
 #define D25	26	/* PE5 */
 #define D26	25	/* PE6 */
-#define C6      27      /* PC6 */
 #endif
 #endif
+
+// Deprecated: the old short port pin names (C0, E1, F3, ...). They used to
+// be macros, which broke libraries that use the same names (issue #330:
+// LcdMenu's KeyboardAdapter has an enum with C0, C1, C2...). As constants
+// they no longer touch names in enums, classes or namespaces, and sketches
+// that use them still build, with a warning. Use PIN_PC0, PIN_PE1, ...
+// They will be removed in a later release.
+#define LGT_DEPRECATED_PIN(name, pin) \
+	static const uint8_t name __attribute__((deprecated("use PIN_P" #name " instead"))) = pin;
+LGT_DEPRECATED_PIN(C0, PIN_PC0)
+LGT_DEPRECATED_PIN(C1, PIN_PC1)
+LGT_DEPRECATED_PIN(C2, PIN_PC2)
+LGT_DEPRECATED_PIN(C3, PIN_PC3)
+LGT_DEPRECATED_PIN(C4, PIN_PC4)
+LGT_DEPRECATED_PIN(C5, PIN_PC5)
+#if defined(__LGT8FX8E__) || defined(__LGT8FX8P__)
+LGT_DEPRECATED_PIN(C6, PIN_PC6)
+LGT_DEPRECATED_PIN(E0, PIN_PE0)
+LGT_DEPRECATED_PIN(E1, PIN_PE1)
+LGT_DEPRECATED_PIN(E2, PIN_PE2)
+LGT_DEPRECATED_PIN(E3, PIN_PE3)
+LGT_DEPRECATED_PIN(E4, PIN_PE4)
+LGT_DEPRECATED_PIN(E5, PIN_PE5)
+LGT_DEPRECATED_PIN(E6, PIN_PE6)
+#if defined(__LGT8FX8P48__)
+LGT_DEPRECATED_PIN(C7, PIN_PC7)
+LGT_DEPRECATED_PIN(E7, PIN_PE7)
+LGT_DEPRECATED_PIN(F0, PIN_PF0)
+LGT_DEPRECATED_PIN(F1, PIN_PF1)
+LGT_DEPRECATED_PIN(F2, PIN_PF2)
+LGT_DEPRECATED_PIN(F3, PIN_PF3)
+LGT_DEPRECATED_PIN(F4, PIN_PF4)
+LGT_DEPRECATED_PIN(F5, PIN_PF5)
+LGT_DEPRECATED_PIN(F6, PIN_PF6)
+LGT_DEPRECATED_PIN(F7, PIN_PF7)
+#endif
+#endif
+#undef LGT_DEPRECATED_PIN
 
 #if defined(__LGT8FX8E__)
 #define VCCM	22

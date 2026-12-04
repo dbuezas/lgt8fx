@@ -1,28 +1,28 @@
 void setup() {
   // put your setup code here, to run once:
-  pinMode(F0, OUTPUT);
-  pinMode(F1, OUTPUT);
-  pinMode(F2, OUTPUT);
-  pinMode(F3, OUTPUT);
-  pinMode(F4, OUTPUT);
-  pinMode(F5, OUTPUT);
-  pinMode(F6, OUTPUT);
-  pinMode(F7, OUTPUT);    
+  pinMode(PIN_PF0, OUTPUT);
+  pinMode(PIN_PF1, OUTPUT);
+  pinMode(PIN_PF2, OUTPUT);
+  pinMode(PIN_PF3, OUTPUT);
+  pinMode(PIN_PF4, OUTPUT);
+  pinMode(PIN_PF5, OUTPUT);
+  pinMode(PIN_PF6, OUTPUT);
+  pinMode(PIN_PF7, OUTPUT);    
 
-  pinMode(B6, OUTPUT);
-  pinMode(C7, OUTPUT);
+  pinMode(PIN_PB6, OUTPUT);
+  pinMode(PIN_PC7, OUTPUT);
 }
 
 void loop() {
   // put your main code here, to run repeatedly:
-  digitalToggle(B6);
-  digitalToggle(C7);    
-  digitalToggle(F0);
-  digitalToggle(F1);
-  digitalToggle(F2);
-  digitalToggle(F3);
-  digitalToggle(F4);
-  digitalToggle(F5);
-  digitalToggle(F6);
-  digitalToggle(F7);
+  digitalToggle(PIN_PB6);
+  digitalToggle(PIN_PC7);    
+  digitalToggle(PIN_PF0);
+  digitalToggle(PIN_PF1);
+  digitalToggle(PIN_PF2);
+  digitalToggle(PIN_PF3);
+  digitalToggle(PIN_PF4);
+  digitalToggle(PIN_PF5);
+  digitalToggle(PIN_PF6);
+  digitalToggle(PIN_PF7);
 }

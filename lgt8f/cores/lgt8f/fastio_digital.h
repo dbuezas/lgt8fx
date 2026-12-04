@@ -413,8 +413,137 @@
 #endif
 #endif
 
+// The old short port pin names (C0, E1, F3, ...) are deprecated constants
+// now, not macros (pins_arduino.h, issue #330), so they reach the paste
+// below unexpanded. These aliases keep fastio working with them.
+#define _FIO_DDR_C0	_FIO_DDR_14
+#define _FIO_PORT_C0	_FIO_PORT_14
+#define _FIO_PIN_C0	_FIO_PIN_14
+#define _FIO_BIT_C0	_FIO_BIT_14
+#define _FIO_DDR_C1	_FIO_DDR_15
+#define _FIO_PORT_C1	_FIO_PORT_15
+#define _FIO_PIN_C1	_FIO_PIN_15
+#define _FIO_BIT_C1	_FIO_BIT_15
+#define _FIO_DDR_C2	_FIO_DDR_16
+#define _FIO_PORT_C2	_FIO_PORT_16
+#define _FIO_PIN_C2	_FIO_PIN_16
+#define _FIO_BIT_C2	_FIO_BIT_16
+#define _FIO_DDR_C3	_FIO_DDR_17
+#define _FIO_PORT_C3	_FIO_PORT_17
+#define _FIO_PIN_C3	_FIO_PIN_17
+#define _FIO_BIT_C3	_FIO_BIT_17
+#define _FIO_DDR_C4	_FIO_DDR_18
+#define _FIO_PORT_C4	_FIO_PORT_18
+#define _FIO_PIN_C4	_FIO_PIN_18
+#define _FIO_BIT_C4	_FIO_BIT_18
+#define _FIO_DDR_C5	_FIO_DDR_19
+#define _FIO_PORT_C5	_FIO_PORT_19
+#define _FIO_PIN_C5	_FIO_PIN_19
+#define _FIO_BIT_C5	_FIO_BIT_19
+#if defined(__LGT8FX8E__) || defined(__LGT8FX8P__)
+#define _FIO_DDR_E1	_FIO_DDR_20
+#define _FIO_PORT_E1	_FIO_PORT_20
+#define _FIO_PIN_E1	_FIO_PIN_20
+#define _FIO_BIT_E1	_FIO_BIT_20
+#define _FIO_DDR_E3	_FIO_DDR_21
+#define _FIO_PORT_E3	_FIO_PORT_21
+#define _FIO_PIN_E3	_FIO_PIN_21
+#define _FIO_BIT_E3	_FIO_BIT_21
+#if defined(__LGT8FX8P48__)
+#define _FIO_DDR_C6	_FIO_DDR_28
+#define _FIO_PORT_C6	_FIO_PORT_28
+#define _FIO_PIN_C6	_FIO_PIN_28
+#define _FIO_BIT_C6	_FIO_BIT_28
+#define _FIO_DDR_E0	_FIO_DDR_29
+#define _FIO_PORT_E0	_FIO_PORT_29
+#define _FIO_PIN_E0	_FIO_PIN_29
+#define _FIO_BIT_E0	_FIO_BIT_29
+#define _FIO_DDR_E2	_FIO_DDR_30
+#define _FIO_PORT_E2	_FIO_PORT_30
+#define _FIO_PIN_E2	_FIO_PIN_30
+#define _FIO_BIT_E2	_FIO_BIT_30
+#define _FIO_DDR_E4	_FIO_DDR_31
+#define _FIO_PORT_E4	_FIO_PORT_31
+#define _FIO_PIN_E4	_FIO_PIN_31
+#define _FIO_BIT_E4	_FIO_BIT_31
+#define _FIO_DDR_E5	_FIO_DDR_32
+#define _FIO_PORT_E5	_FIO_PORT_32
+#define _FIO_PIN_E5	_FIO_PIN_32
+#define _FIO_BIT_E5	_FIO_BIT_32
+#define _FIO_DDR_E6	_FIO_DDR_25
+#define _FIO_PORT_E6	_FIO_PORT_25
+#define _FIO_PIN_E6	_FIO_PIN_25
+#define _FIO_BIT_E6	_FIO_BIT_25
+#define _FIO_DDR_C7	_FIO_DDR_23
+#define _FIO_PORT_C7	_FIO_PORT_23
+#define _FIO_PIN_C7	_FIO_PIN_23
+#define _FIO_BIT_C7	_FIO_BIT_23
+#define _FIO_DDR_E7	_FIO_DDR_26
+#define _FIO_PORT_E7	_FIO_PORT_26
+#define _FIO_PIN_E7	_FIO_PIN_26
+#define _FIO_BIT_E7	_FIO_BIT_26
+#define _FIO_DDR_F0	_FIO_DDR_24
+#define _FIO_PORT_F0	_FIO_PORT_24
+#define _FIO_PIN_F0	_FIO_PIN_24
+#define _FIO_BIT_F0	_FIO_BIT_24
+#define _FIO_DDR_F1	_FIO_DDR_33
+#define _FIO_PORT_F1	_FIO_PORT_33
+#define _FIO_PIN_F1	_FIO_PIN_33
+#define _FIO_BIT_F1	_FIO_BIT_33
+#define _FIO_DDR_F2	_FIO_DDR_34
+#define _FIO_PORT_F2	_FIO_PORT_34
+#define _FIO_PIN_F2	_FIO_PIN_34
+#define _FIO_BIT_F2	_FIO_BIT_34
+#define _FIO_DDR_F3	_FIO_DDR_35
+#define _FIO_PORT_F3	_FIO_PORT_35
+#define _FIO_PIN_F3	_FIO_PIN_35
+#define _FIO_BIT_F3	_FIO_BIT_35
+#define _FIO_DDR_F4	_FIO_DDR_36
+#define _FIO_PORT_F4	_FIO_PORT_36
+#define _FIO_PIN_F4	_FIO_PIN_36
+#define _FIO_BIT_F4	_FIO_BIT_36
+#define _FIO_DDR_F5	_FIO_DDR_37
+#define _FIO_PORT_F5	_FIO_PORT_37
+#define _FIO_PIN_F5	_FIO_PIN_37
+#define _FIO_BIT_F5	_FIO_BIT_37
+#define _FIO_DDR_F6	_FIO_DDR_38
+#define _FIO_PORT_F6	_FIO_PORT_38
+#define _FIO_PIN_F6	_FIO_PIN_38
+#define _FIO_BIT_F6	_FIO_BIT_38
+#define _FIO_DDR_F7	_FIO_DDR_39
+#define _FIO_PORT_F7	_FIO_PORT_39
+#define _FIO_PIN_F7	_FIO_PIN_39
+#define _FIO_BIT_F7	_FIO_BIT_39
+#else
+#define _FIO_DDR_C6	_FIO_DDR_27
+#define _FIO_PORT_C6	_FIO_PORT_27
+#define _FIO_PIN_C6	_FIO_PIN_27
+#define _FIO_BIT_C6	_FIO_BIT_27
+#define _FIO_DDR_E0	_FIO_DDR_22
+#define _FIO_PORT_E0	_FIO_PORT_22
+#define _FIO_PIN_E0	_FIO_PIN_22
+#define _FIO_BIT_E0	_FIO_BIT_22
+#define _FIO_DDR_E2	_FIO_DDR_23
+#define _FIO_PORT_E2	_FIO_PORT_23
+#define _FIO_PIN_E2	_FIO_PIN_23
+#define _FIO_BIT_E2	_FIO_BIT_23
+#define _FIO_DDR_E4	_FIO_DDR_24
+#define _FIO_PORT_E4	_FIO_PORT_24
+#define _FIO_PIN_E4	_FIO_PIN_24
+#define _FIO_BIT_E4	_FIO_BIT_24
+#define _FIO_DDR_E5	_FIO_DDR_26
+#define _FIO_PORT_E5	_FIO_PORT_26
+#define _FIO_PIN_E5	_FIO_PIN_26
+#define _FIO_BIT_E5	_FIO_BIT_26
+#define _FIO_DDR_E6	_FIO_DDR_25
+#define _FIO_PORT_E6	_FIO_PORT_25
+#define _FIO_PIN_E6	_FIO_PIN_25
+#define _FIO_BIT_E6	_FIO_BIT_25
+#endif
+#endif
 
-// Two levels, so that a pin given as a macro (#define LED 10, E0, D10, ...)
+
+// Two levels, so that a pin given as a macro (#define LED 10, PIN_PE0, D10, ...)
 // is expanded to its number before it is pasted into _FIO_..._<pin> (#269).
 #define fastioMode(pin, dir)	_fastioMode(pin, dir)
 #define fastioWrite(pin, val)	_fastioWrite(pin, val)
