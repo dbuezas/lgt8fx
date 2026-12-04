@@ -63,9 +63,8 @@
 
 #define sleep_lvd_disable()  \
   do {                       \
-      uint8_t _tmp_sleep_lvd_disable_ = VDTCR & ~(1 << VDTEN);  \
-      VDTCR = 0x80;          \
-      VDTCR = _tmp_sleep_lvd_disable_; \
+      /* SWR (bit 6) is kept at 1: writing 0 to it resets the chip. */ \
+      LGT_TIMED_WRITE(VDTCR, (VDTCR & ~(1 << VDTEN)) | (1 << 6)); \
   } while (0)
 
 #if defined(sleep_bod_disable)

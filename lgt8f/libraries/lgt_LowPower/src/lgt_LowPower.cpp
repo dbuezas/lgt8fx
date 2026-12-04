@@ -115,8 +115,8 @@ void wdt_ienable (const uint8_t value)
         "cli                            \n\t"
         "wdr                            \n\t"
         "sts    %[wdtcsr], %[wdce_wde]  \n\t"
-        "out    __SREG__,__tmp_reg__    \n\t"
         "sts    %[wdtcsr], %[wdie_val]  \n\t"
+        "out    __SREG__,__tmp_reg__    \n\t"
         : /* no outputs */
         : [wdtcsr]   "n" (_SFR_MEM_ADDR(WDTCSR)),
           [wdce_wde] "r" ((uint8_t)((1 << WDCE) | (1 << WDE))),
@@ -126,6 +126,17 @@ void wdt_ienable (const uint8_t value)
   );
 }
 #endif
+
+/* WDTCSR = 0x10 twice (WDCE, then the value) is a timed sequence:
+   interrupts are held off between the two writes. */
+#define wdt_ce_0x10()       \
+do {                        \
+      uint8_t _sreg_wdt_ = SREG; \
+      cli();                \
+      WDTCSR = 0x10;        \
+      WDTCSR = 0x10;        \
+      SREG = _sreg_wdt_;    \
+} while (0)
 
 #define sleep_enable_m(mode)\
 do {                        \
@@ -376,13 +387,12 @@ void    LowPowerClass::idle(period_t period, adc_t adc,
     if (period != SLEEP_FOREVER)
     {
         // enable 32KRC for WDT
-        s_unlockWrite(PMCR,PMCR | 0x10);
+        unlockWrite(PMCR,PMCR | 0x10);
         wdt_ienable(period);
     }
     else
     {
-        WDTCSR = 0x10;
-        WDTCSR = 0x10;
+        wdt_ce_0x10();
         wdt_disable();
         power_wdtcc_disable();
     }
@@ -394,8 +404,7 @@ void    LowPowerClass::idle(period_t period, adc_t adc,
 
     if (period != SLEEP_FOREVER)
     {
-        WDTCSR = 0x10;
-        WDTCSR = 0x10;
+        wdt_ce_0x10();
         wdt_disable();
     }
     else
@@ -530,8 +539,7 @@ void    LowPowerClass::idle(period_t period, adc_t adc, timer3_t timer3,
     }
     else
     {
-        WDTCSR = 0x10;
-        WDTCSR = 0x10;
+        wdt_ce_0x10();
         wdt_disable();
         power_wdtcc_disable();
     }
@@ -543,8 +551,7 @@ void    LowPowerClass::idle(period_t period, adc_t adc, timer3_t timer3,
 
     if (period != SLEEP_FOREVER)
     {
-        WDTCSR = 0x10;
-        WDTCSR = 0x10;
+        wdt_ce_0x10();
         wdt_disable();
     }
     else
@@ -664,14 +671,13 @@ void    LowPowerClass::adcNoiseReduction(period_t period, adc_t adc, timer2_t ti
     {
     #if defined (__LGT8FX8E__)
         // enable 32KRC for WDT
-        s_unlockWrite(PMCR,PMCR | 0x10);
+        unlockWrite(PMCR,PMCR | 0x10);
     #endif
         wdt_ienable(period);
     }
     else
     {
-        WDTCSR = 0x10;
-        WDTCSR = 0x10;
+        wdt_ce_0x10();
         wdt_disable();
         power_wdtcc_disable();
     }
@@ -683,8 +689,7 @@ void    LowPowerClass::adcNoiseReduction(period_t period, adc_t adc, timer2_t ti
 
     if (period != SLEEP_FOREVER)
     {
-        WDTCSR = 0x10;
-        WDTCSR = 0x10;
+        wdt_ce_0x10();
         wdt_disable();
     }
     else
@@ -779,32 +784,26 @@ do  {                                  \
       o_pmcr =  PMCR;                  \
       pmtmp1 = (o_pmcr & 0x1F) | 0x50; \
       pmtmp2 = (o_pmcr & 0x12) | 0x50; \
-      PMCR = 0x80;                     \
-      PMCR = pmtmp1;                   \
+      LGT_TIMED_WRITE(PMCR, pmtmp1);   \
       _NOP();                          \
       _NOP();                          \
  /* Stop high frequency oscillators */ \
-      PMCR = 0x80;                     \
-      PMCR = pmtmp2;                   \
+      LGT_TIMED_WRITE(PMCR, pmtmp2);   \
  /* No prescale */                     \
       o_clkpr = CLKPR;                 \
-      CLKPR = 0x80;                    \
-      CLKPR = 0x00;                    \
+      LGT_TIMED_WRITE(CLKPR, 0x00);    \
 } while (0)
 
 #define hfosc_up()                     \
 do  {                                  \
  /* Restart high frequecy oscs */      \
-      PMCR = 0x80;                     \
-      PMCR = pmtmp1;                   \
+      LGT_TIMED_WRITE(PMCR, pmtmp1);   \
  /* Waiting for crystal stable ~220 microsec on 32kHz = 7 clocks */ \
       _lgt8fx_delay_cycles(4);         \
  /* Prescaler recovery */              \
-      CLKPR = 0x80;                    \
-      CLKPR = o_clkpr;                 \
+      LGT_TIMED_WRITE(CLKPR, o_clkpr); \
  /* Restore system clock settings */   \
-      PMCR = 0x80;                     \
-      PMCR = o_pmcr;                   \
+      LGT_TIMED_WRITE(PMCR, o_pmcr);   \
       _NOP();                          \
       _NOP();                          \
 } while (0)
@@ -859,13 +858,12 @@ void    LowPowerClass::powerDown(period_t period, adc_t adc, bod_t bod)
     if (period != SLEEP_FOREVER)
     {
         // enable 32KRC for WDT
-        s_unlockWrite(PMCR,PMCR | 0x10);
+        unlockWrite(PMCR,PMCR | 0x10);
         wdt_ienable(period);
     }
     else
     {
-        WDTCSR = 0x10;
-        WDTCSR = 0x10;
+        wdt_ce_0x10();
         wdt_disable();
     }
 
@@ -887,8 +885,7 @@ void    LowPowerClass::powerDown(period_t period, adc_t adc, bod_t bod)
 
     if (period != SLEEP_FOREVER)
     {
-        WDTCSR = 0x10;
-        WDTCSR = 0x10;
+        wdt_ce_0x10();
         wdt_disable();
     }
 
@@ -952,8 +949,7 @@ void    LowPowerClass::powerDown(period_t period, adc_t adc, bod_t bod)
     }
     else
     {
-        WDTCSR = 0x10;
-        WDTCSR = 0x10;
+        wdt_ce_0x10();
         wdt_disable();
     }
 
@@ -975,8 +971,7 @@ void    LowPowerClass::powerDown(period_t period, adc_t adc, bod_t bod)
 
     if (period != SLEEP_FOREVER)
     {
-        WDTCSR = 0x10;
-        WDTCSR = 0x10;
+        wdt_ce_0x10();
         wdt_disable();
     }
 
@@ -1214,13 +1209,12 @@ void    LowPowerClass::powerStandby(period_t period, adc_t adc, bod_t bod, timer
     if (period != SLEEP_FOREVER)
     {
         // enable 32KRC for WDT
-        s_unlockWrite(PMCR,PMCR | 0x10);
+        unlockWrite(PMCR,PMCR | 0x10);
         wdt_ienable(period);
     }
     else
     {
-        WDTCSR = 0x10;
-        WDTCSR = 0x10;
+        wdt_ce_0x10();
         wdt_disable();
         power_wdtcc_disable();
     }
@@ -1242,8 +1236,7 @@ void    LowPowerClass::powerStandby(period_t period, adc_t adc, bod_t bod, timer
 
     if (period != SLEEP_FOREVER)
     {
-        WDTCSR = 0x10;
-        WDTCSR = 0x10;
+        wdt_ce_0x10();
         wdt_disable();
     }
     else
@@ -1326,8 +1319,7 @@ void    LowPowerClass::powerStandby(period_t period, adc_t adc, bod_t bod, timer
     }
     else
     {
-        WDTCSR = 0x10;
-        WDTCSR = 0x10;
+        wdt_ce_0x10();
         wdt_disable();
         power_wdtcc_disable();
     }
@@ -1349,8 +1341,7 @@ void    LowPowerClass::powerStandby(period_t period, adc_t adc, bod_t bod, timer
 
     if (period != SLEEP_FOREVER)
     {
-        WDTCSR = 0x10;
-        WDTCSR = 0x10;
+        wdt_ce_0x10();
         wdt_disable();
     }
     else
@@ -1518,13 +1509,12 @@ void    LowPowerClass::powerExtStandby(period_t period, adc_t adc, bod_t bod, ti
     if (period != SLEEP_FOREVER)
     {
         // enable 32KRC for WDT
-        s_unlockWrite(PMCR,PMCR | 0x10);
+        unlockWrite(PMCR,PMCR | 0x10);
         wdt_ienable(period);
     }
     else
     {
-        WDTCSR = 0x10;
-        WDTCSR = 0x10;
+        wdt_ce_0x10();
         wdt_disable();
         power_wdtcc_disable();
     }
@@ -1546,8 +1536,7 @@ void    LowPowerClass::powerExtStandby(period_t period, adc_t adc, bod_t bod, ti
 
     if (period != SLEEP_FOREVER)
     {
-        WDTCSR = 0x10;
-        WDTCSR = 0x10;
+        wdt_ce_0x10();
         wdt_disable();
     }
     else
@@ -1630,8 +1619,7 @@ void    LowPowerClass::powerExtStandby(period_t period, adc_t adc, bod_t bod, ti
     }
     else
     {
-        WDTCSR = 0x10;
-        WDTCSR = 0x10;
+        wdt_ce_0x10();
         wdt_disable();
         power_wdtcc_disable();
     }
@@ -1653,8 +1641,7 @@ void    LowPowerClass::powerExtStandby(period_t period, adc_t adc, bod_t bod, ti
 
     if (period != SLEEP_FOREVER)
     {
-        WDTCSR = 0x10;
-        WDTCSR = 0x10;
+        wdt_ce_0x10();
         wdt_disable();
     }
     else

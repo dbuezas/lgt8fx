@@ -31,8 +31,7 @@ void setup()
     PORTE = 0xFF;
     pinMode(LED_BUILTIN, OUTPUT); // Visual effect to show program status
     digitalWrite(LED_BUILTIN, LOW);
-    VDTCR = 0x80;
-    VDTCR = 0x4B;                 // LVD (BOD) enable to 2.5 V for demonstration purpose 
+    LGT_TIMED_WRITE(VDTCR, 0x4B); // LVD (BOD) enable to 2.5 V for demonstration purpose 
 }
 
 void loop() 

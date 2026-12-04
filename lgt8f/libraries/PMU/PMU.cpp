@@ -110,8 +110,7 @@ void PowerControl::enable_wdt(period_t period)
 
 	// switch wdkclk to 32k
 	btmp = PMCR | 0x90;
-	PMCR = 0x80;
-	PMCR = btmp;
+	LGT_TIMED_WRITE(PMCR, btmp);
 
 	// enable wdt
 	btmp = period & 0x7;	// WPD[2:0]
@@ -132,14 +131,12 @@ void PowerControl::clock_switch(pmu_t mode)
 	if(mode > PM_IDLE) {
 		// switch main clock to rc32k
 		btmp = (PMCR & 0x1F) | 0x50;
-		PMCR = 0x80;
-		PMCR = btmp;
+		LGT_TIMED_WRITE(PMCR, btmp);
 		asm ("nop");
 		asm ("nop");
 
 		// w/o prescale
-		CLKPR = 0x80;
-		CLKPR = 0x00;
+		LGT_TIMED_WRITE(CLKPR, 0x00);
 	}
 }
 
@@ -148,8 +145,7 @@ void PowerControl::clock_switch(pmu_t mode)
 void PowerControl::do_sleep(pmu_t mode)
 {
 	if(mode > PM_IDLE) {
-		LDOCR = 0x80;
-		LDOCR = 0x02;
+		LGT_TIMED_WRITE(LDOCR, 0x02);
 	}
 
 	SMCR = (mode << 1) | 0x1;
@@ -170,12 +166,10 @@ void PowerControl::resume(pmu_t mode, period_t period)
 
 	if(mode > PM_IDLE) {
 		// LDO recovery
-		LDOCR = 0x80;
-		LDOCR = ldocr_reg;
+		LGT_TIMED_WRITE(LDOCR, ldocr_reg);
 
 		// CLKPR recovery 
-		CLKPR = 0x80;
-		CLKPR = clkpr_reg;
+		LGT_TIMED_WRITE(CLKPR, clkpr_reg);
 
 		// now is working by 32k clock
 		// waiting for crystal stable if needed
@@ -184,8 +178,7 @@ void PowerControl::resume(pmu_t mode, period_t period)
 		}
 
 		// restore system clock settings
-		PMCR = 0x80;
-		PMCR = pmcr_reg;
+		LGT_TIMED_WRITE(PMCR, pmcr_reg);
 	}
 
 	// restore WDT in case of period mode

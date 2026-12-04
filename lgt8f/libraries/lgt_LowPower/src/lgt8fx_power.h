@@ -132,16 +132,12 @@ do {                       \
 
 #define power2_ldo_disable() \
   do {                       \
-      uint8_t _tmp_p2_ldo_d_ = LDOCR & (uint8_t)~(1 << LDOEN);  \
-      LDOCR = 0x80;          \
-      LDOCR = _tmp_p2_ldo_d_; \
+      LGT_TIMED_WRITE(LDOCR, LDOCR & (uint8_t)~(1 << LDOEN)); \
   } while (0)
 
 #define power2_ldo_enable()  \
   do {                       \
-      uint8_t _tmp_p2_ldo_e_ = LDOCR | (uint8_t)(1 << LDOEN);  \
-      LDOCR = 0x80;          \
-      LDOCR = _tmp_p2_ldo_e_; \
+      LGT_TIMED_WRITE(LDOCR, LDOCR | (uint8_t)(1 << LDOEN)); \
   } while (0)
 
 #if defined (__LGT8FX8P__)
