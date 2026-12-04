@@ -103,7 +103,11 @@ STK500-2 = $(STK500) -d$(MCU_TARGET) -ms -q -lCF -LCF -cUSB -I200kHz -s -wt
 
 
 OBJ        = $(PROGRAM).o
-OPTIMIZE = -Os -fno-inline-small-functions -fno-split-wide-types -mshort-calls
+# Built with avr-gcc 7.3 (the one the Arduino IDE installs). -mshort-calls is
+# gone in gcc >= 4.8; the linker relaxation (-Wl,--relax) turns call/jmp into
+# rcall/rjmp instead. The two -fno-* loop flags keep the code under 1 KB.
+OPTIMIZE = -Os -fno-inline-small-functions -fno-split-wide-types \
+           -fno-move-loop-invariants -fno-tree-scev-cprop
 
 DEFS       = 
 LIBS       =
@@ -633,6 +637,11 @@ isp-stk500: $(PROGRAM)_$(TARGET).hex
 %.elf: $(OBJ) baudcheck $(dummy)
 	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $< $(LIBS)
 	$(SIZE) $@
+	@# Fail if the code (plus any .data) runs into the .version word at the end.
+	@$(SIZE) -A $@ | awk '$$1==".text"{e=$$2+$$3} $$1==".data"{d=$$2} $$1==".version"{v=$$3} \
+	  END{e+=d; if (e>v) {printf "ERROR: code ends at 0x%x, past the version word at 0x%x\n", e, v; exit 1} \
+	  printf "Code ends at 0x%x, version word at 0x%x: %d bytes free\n", e, v, v-e}' \
+	  || { rm -f $@; exit 1; }
 
 clean:
 	rm -rf *.o *.elf *.lst *.map *.sym *.lss *.eep *.srec *.bin *.hex *.tmp.sh
