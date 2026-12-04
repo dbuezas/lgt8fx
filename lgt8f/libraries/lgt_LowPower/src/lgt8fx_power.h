@@ -100,17 +100,25 @@ do {                       \
 /* Shuts down the WDT Counter by stopping the clock to the module.  */
 #define power_wdtcc_disable()          ( PRR1 |= (uint8_t) (1 << PRWDT) )
 
+/* SWDD changes only when the same value is written twice within 4 cycles
+   (datasheet v1.0.5, MCUSR). Interrupts are blocked in between. */
 #define power2_swd_enable()  \
   do {                       \
-      uint8_t _tmp_p2_swd_e_ = MCUSR | (uint8_t)~(1 << SWDD);   \
-      MCUSR = 0x80;          \
+      uint8_t _sreg_p2_swd_ = SREG;  \
+      cli();                 \
+      uint8_t _tmp_p2_swd_e_ = MCUSR & (uint8_t)~(1 << SWDD);   \
       MCUSR = _tmp_p2_swd_e_;          \
+      MCUSR = _tmp_p2_swd_e_;          \
+      SREG = _sreg_p2_swd_;  \
   } while (0)
 
 #define power2_swd_disable() \
   do {                       \
+      uint8_t _sreg_p2_swd_ = SREG;  \
+      cli();                 \
       MCUSR = 0x80;          \
       MCUSR = 0x80;          \
+      SREG = _sreg_p2_swd_;  \
   } while (0)
 
 #ifndef LDOEN
