@@ -92,6 +92,7 @@ Description     : volatile char * converted to Arduino style _SFR_IO and _SFR_ME
 #define RCKEN   1
 #define SCMEN   2
 #define OSCKEN  3
+#define WCLKS   4  // WDT clock source: 0 = 32 MHz RC / 16, 1 = 32 kHz RC (datasheet name)
 #define WCES    4
 #define CLKSS   5
 #define EXTEN   5
