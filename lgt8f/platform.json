@@ -1,0 +1,32 @@
+{
+  "name": "lgt8fx",
+  "title": "LGT8Fx",
+  "description": "Arduino core for the LGT8F328P and LGT8F328D (dbuezas/lgt8fx)",
+  "homepage": "https://github.com/dbuezas/lgt8fx",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/dbuezas/lgt8fx.git"
+  },
+  "engines": {
+    "platformio": "^6"
+  },
+  "version": "2.0.7",
+  "frameworks": {
+    "arduino": {
+      "script": "builder/frameworks/arduino.py"
+    }
+  },
+  "packages": {
+    "toolchain-atmelavr": {
+      "type": "toolchain",
+      "owner": "platformio",
+      "version": "~1.70300.0"
+    },
+    "tool-avrdude": {
+      "type": "uploader",
+      "optional": true,
+      "owner": "platformio",
+      "version": "~1.60300.0"
+    }
+  }
+}

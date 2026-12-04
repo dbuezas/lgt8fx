@@ -1,0 +1,27 @@
+{
+  "build": {
+    "core": "lgt8f",
+    "mcu": "atmega328p",
+    "board": "AVR_LARDU_328E",
+    "variant": "lgt8fx8p-wemos-TTGO-XI",
+    "clock_source": "1",
+    "f_osc": "32000000L",
+    "f_cpu": "32000000L"
+  },
+  "bootloader": {
+    "file": "lgt8fx8p/optiboot_lgt8f328p.hex"
+  },
+  "frameworks": [
+    "arduino"
+  ],
+  "name": "LGT8F328P-LQFP32 wemos-TTGO-XI",
+  "upload": {
+    "maximum_ram_size": 2048,
+    "maximum_size": 29696,
+    "protocol": "arduino",
+    "require_upload_port": true,
+    "speed": 57600
+  },
+  "url": "https://github.com/dbuezas/lgt8fx",
+  "vendor": "LogicGreen"
+}

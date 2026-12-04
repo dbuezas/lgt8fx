@@ -36,6 +36,53 @@ Use a second LGT board with the bundled LarduinoISP sketch as programmer. The gu
 - **Some purple LQFP32 boards** may not work as programmers (seen with both CH9340C and CH340C USB chips). On some with a CH9340C, lifting pin 8 of that chip fixed it; on others it did not (#312). If your programmer gives `not in sync` or reads signature `0x000000`, try another board as programmer.
 - In my experience, loose jumper wires cause many failures: keep the wires short and firm.
 
+# PlatformIO
+
+Each release zip is also a PlatformIO platform, with the same core, the same build flags and the same version as the Arduino package. Put the release you want in `platformio.ini` (2.0.8 is the first one with PlatformIO support):
+
+```ini
+[env:nano]
+platform = https://github.com/dbuezas/lgt8fx/releases/download/v2.0.8/lgt8f-2.0.8.zip
+board = LGT8F328P
+framework = arduino
+```
+
+To follow `master` instead of a release: `platform = https://github.com/dbuezas/lgt8fx.git`.
+
+Boards (`pio boards lgt8fx`), one per entry of the Arduino `Variant` menu:
+
+| `board =`                 | Arduino variant                     |
+| ------------------------- | ----------------------------------- |
+| `LGT8F328P`               | 328P-LQFP32 (nano style, WAVGAT...) |
+| `lgt8f328p-LQFP48`        | 328P-LQFP48 MiniEVB                 |
+| `lgt8f328p-wemos-TTGO-XI` | 328P-LQFP32 wemos-TTGO-XI           |
+| `LGT8F328P-SSOP20`        | 328P-SSOP20 (green pseudo pro mini) |
+| `lgt8f328d`               | 328D                                |
+
+The board ids are the same as in the old `darkautism/pio-lgt8fx` platform, so a project that used it only needs the new `platform =` line.
+
+The default is the internal 32 MHz oscillator without divider, and uploads at 57600 baud (the bootloader of this core). The other choices of the Arduino menus:
+
+```ini
+; External 16 MHz crystal (clock_source: 1 = internal 32 MHz, 2 = external)
+board_build.clock_source = 2
+board_build.f_osc = 16000000L
+board_build.f_cpu = 16000000L
+
+; Clock divider: f_cpu = f_osc / 1, 2, 4, 8, 16 or 32 (here 32 MHz / 4)
+board_build.f_cpu = 8000000L
+
+; Factory bootloaders that need another upload speed
+upload_speed = 115200
+
+; Upload through a LarduinoISP programmer (erases the bootloader)
+upload_protocol = stk500v1
+upload_speed = 115200
+upload_port = /dev/ttyUSB1
+```
+
+The board files (`lgt8f/boards/*.json`) are generated from `lgt8f/boards.txt` by `node platformio-boards.js`; the release script runs it too. Burning the bootloader and setting fuses are not supported from PlatformIO: use the Arduino IDE for that.
+
 # Recommended read
 
 Tutorials and details about this board:
