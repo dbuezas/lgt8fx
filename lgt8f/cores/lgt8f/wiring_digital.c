@@ -78,6 +78,16 @@ void pinMode(uint8_t pin, uint8_t mode)
 		*reg &= ~bit;
 		*out |= bit;
 		SREG = oldSREG;
+	} else if (mode == ANALOG) {
+		// Analog input (ADC, comparator): high impedance, no pull-up.
+		// On a DAC output pin the DAC drives the pin, so leave it as it is.
+		if (LGT_NOT_DACO(pin)) {
+			uint8_t oldSREG = SREG;
+			cli();
+			*reg &= ~bit;
+			*out &= ~bit;
+			SREG = oldSREG;
+		}
 	} else if(LGT_NOT_DACO(pin) || (mode == OUTPUT)) {
 		uint8_t oldSREG = SREG;
                 cli();
