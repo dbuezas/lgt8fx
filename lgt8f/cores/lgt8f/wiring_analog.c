@@ -32,7 +32,9 @@ uint8_t analog_reference = DEFAULT;
 #if defined(__LGT8F__)
 void analogReadResolution(uint8_t res)
 {
-	if(res > 16) res = 16;
+	// analogRead() returns an int (16 bits on AVR): 16-bit results above
+	// 32767 came out negative, so 15 bits is the most it can return.
+	if(res > 15) res = 15;
 
 	if(res > 12) {
 		analog_resbit = res - 12;
