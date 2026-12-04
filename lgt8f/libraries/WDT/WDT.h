@@ -89,50 +89,8 @@ wdt_ienable(const uint8_t value) {
       : "r0");
 }
 
-volatile uint8_t o_sreg __attribute__((section(".noinit")));
-volatile uint8_t s_tempreg __attribute__((section(".noinit")));
-
-void softRepairedWdtIsr(void) __attribute__((naked)) __attribute__((used))
-__attribute__((section(".init0")));
-void softRepairedWdtIsr(void) {
-  __asm__ __volatile__(
-      "sts    (s_tempreg), r24\n\t" // s_tempreg = uint8_t register temp_reg;
-                                    // Save a register
-      "in     r24, __SREG__   \n\t" // o_sreg = SREG;
-      "sts    (o_sreg)  , r24 \n\t"
-      "lds    r24, %[wdtcsr]  \n\t" // temp_reg = WDTCSR;
-#if defined(__LGT8FX8P__)
-      "sbrs   r24, %[wdif]    \n\t" // if (temp_reg & (1 << WDIF))
-#else
-      "sbrs   r24, %[wdie]    \n\t" // if (temp_reg & (1 << WDIE))
-#endif
-      "rjmp   1f              \n\t"
-      // WDT interrupt
-      "andi   r24, %[nwdie]   \n\t" // WDTCSR = temp_reg & ~(1 << WDIE);
-      "sts    %[wdtcsr] , r24 \n\t"
-      "lds    r24, (o_sreg)   \n\t" // SREG = o_sreg;
-      "out    __SREG__  , r24 \n\t"
-      "lds    r24, (s_tempreg)\n\t" // temp_reg = s_tempreg;
-      "jmp    __vector_6      \n\t"
-      "1:                     \n\t"
-
-      : /* No outputs */
-      : [wdtcsr] "n"(_SFR_MEM_ADDR(WDTCSR)), [wdif] "i"(WDIF), [wdie] "i"(WDIE),
-        [nwdie] "i"(~(1 << WDIE)) );
-
-  /*
-      o_sreg = SREG;
-
-      uint8_t temp_reg = WDTCSR;
-
-      if (temp_reg & (1 << WDIF)) {
-        // WDT interrupt
-          WDTCSR = temp_reg & ~(1 << WDIE);
-          SREG = o_sreg;
-          __asm__ __volatile__ ("jmp __vector_6 \n");
-      }
-  */
-}
+// The fix for WDT interrupts restarting the sketch (bootloader moves the
+// reset jump into the WDT vector) is now in the core: cores/lgt8f/main.cpp.
 
 extern LGTWDT Lgtwdt;
 

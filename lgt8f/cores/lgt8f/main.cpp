@@ -30,6 +30,63 @@ void __patch_wdt(void)
 	MCUSR = 0;
 	wdt_disable();
 }
+
+// The serial bootloaders (this core's optiboot and the factory ones) have no
+// hardware boot section. They put a jump to themselves in the reset vector and
+// move the sketch's reset jump into the WDT vector (vector 6). So a WDT
+// interrupt lands here, at the start of the sketch, instead of in
+// ISR(WDT_vect), and the sketch restarts from setup() (issues #336, #317).
+// This runs first thing after reset: if the WDT interrupt is what brought us
+// here, it calls the real WDT handler, which returns to the interrupted code.
+// Nothing may be clobbered: only r24 and SREG are used, saved in .noinit.
+// (This used to live in libraries/WDT/WDT.h and only worked with that header.)
+volatile uint8_t __lgt_wdt_r24 __attribute__((used, section(".noinit")));
+volatile uint8_t __lgt_wdt_sreg __attribute__((used, section(".noinit")));
+
+void __lgt_wdt_vector_fix(void) \
+	     __attribute__((naked)) \
+	     __attribute__((used)) \
+	     __attribute__((section(".init0")));
+void __lgt_wdt_vector_fix(void)
+{
+	__asm__ __volatile__ (
+		"sts  __lgt_wdt_r24, r24  \n\t"
+		"in   r24, __SREG__       \n\t"
+		"sts  __lgt_wdt_sreg, r24 \n\t"
+		"lds  r24, %[wdtcsr]      \n\t"
+#if defined(__LGT8FX8P__)
+		// WDT interrupt pending (WDIF), and the WDT is in interrupt mode
+		// (WDIE) or interrupt+reset mode (WDE; the hardware clears WDIE when
+		// it takes the interrupt, as on AVR)?
+		"sbrs r24, %[wdif]        \n\t"
+		"rjmp 1f                  \n\t"
+		"sbrc r24, %[wdie]        \n\t"
+		"rjmp 2f                  \n\t"
+		"sbrs r24, %[wde]         \n\t"
+		"rjmp 1f                  \n\t"
+		"2:                       \n\t"
+		// Clear WDIF (write 1). WDIE and WDE stay as they are, as on AVR.
+		"sts  %[wdtcsr], r24      \n\t"
+#else
+		// LGT8F328D: same test as the old WDT.h (WDIE), which turns WDIE off.
+		"sbrs r24, %[wdie]        \n\t"
+		"rjmp 1f                  \n\t"
+		"andi r24, %[nwdie]       \n\t"
+		"sts  %[wdtcsr], r24      \n\t"
+#endif
+		"lds  r24, __lgt_wdt_sreg \n\t"
+		"out  __SREG__, r24       \n\t"
+		"lds  r24, __lgt_wdt_r24  \n\t"
+		"jmp  __vector_6          \n\t"
+		"1:                       \n\t"
+		"lds  r24, __lgt_wdt_sreg \n\t"
+		"out  __SREG__, r24       \n\t"
+		"lds  r24, __lgt_wdt_r24  \n\t"
+		:
+		: [wdtcsr] "i" (_SFR_MEM_ADDR(WDTCSR)), [wdif] "i" (WDIF), [wdie] "i" (WDIE), [wde] "i" (WDE),
+		  [nwdie] "i" ((uint8_t)~(1 << WDIE))
+	);
+}
 #endif
 
 // Declared weak in Arduino.h to allow user redefinitions.
