@@ -60,14 +60,12 @@ public:
       // enable 32MHz RC for WDT
       btmp = PMCR | (1 << RCMEN);  // 0000 0001 (enable RCMEN)
       btmp = btmp & ~(1 << WCLKS); // 1110 1111 (select HFRC)
-      PMCR = (1 << PMCE);          // 1000 0000
-      PMCR = btmp;
+      LGT_TIMED_WRITE(PMCR, btmp); // PMCE (1000 0000), then btmp
     } else {
       // enable 32KHz RC for WDT
       btmp = PMCR | (1 << RCKEN); // 0000 0010 (enable RCKEN)
       btmp = btmp | (1 << WCLKS); // 0001 0000 (select LFRC)
-      PMCR = (1 << PMCE);         // 1000 0000
-      PMCR = btmp;
+      LGT_TIMED_WRITE(PMCR, btmp); // PMCE (1000 0000), then btmp
     }
   }
 };
@@ -79,8 +77,8 @@ wdt_ienable(const uint8_t value) {
       "cli                            \n\t"
       "wdr                            \n\t"
       "sts    %[wdtcsr], %[wdce_wde]  \n\t"
-      "out    __SREG__,__tmp_reg__    \n\t"
       "sts    %[wdtcsr], %[wdie_val]  \n\t"
+      "out    __SREG__,__tmp_reg__    \n\t"
       : /* no outputs */
       : [wdtcsr] "n"(_SFR_MEM_ADDR(WDTCSR)),
         [wdce_wde] "r"((uint8_t)((1 << WDCE) | (1 << WDE))),

@@ -143,7 +143,7 @@ Basic usage:
 (Functions that disable modules are not visible in the table, but you could replace the '\_enable' to '\_disable' in the function names.)
 | Function | enable, disable | code |
 | - | - | - |
-| Turn on/off Low Voltage Detection circuit <br> ( ATmega328P BOD equivalent ) <br> Don't forget to put `noInterrupt()`<br>before this code block | power2_lvd_enable() | uint8_t tmp_power2_lvd_disable = VDTCR & ~(1 << VDTEN); <br> VDTCR = 0x80; <br> VDTCR = tmp_power2_lvd_disable; |
+| Turn off Low Voltage Detection circuit <br> ( ATmega328P BOD equivalent ) | sleep_lvd_disable() <br> (also `sleep_bod_disable()`; there is no enable function) | `LGT_TIMED_WRITE(VDTCR, (VDTCR & ~(1 << VDTEN)) \| (1 << 6));` <br> (bit 6, SWR, must stay 1: writing 0 resets the chip) |
 | Turn on/off SPI interface | power2_spi_enable() | `SPCR \|= (uint8_t) (1 << SPE);` |
 | Turn on/off receiver+transmitter module | power2_usart0_enable() | `UCSRB0 \|= (uint8_t) (1<<RXEN0)\|(1<<TXEN0);` |
 | Turn on/off TWI interface | power2_twi_enable() | `TWCR  \|= (uint8_t) (1 << TWCR)` |

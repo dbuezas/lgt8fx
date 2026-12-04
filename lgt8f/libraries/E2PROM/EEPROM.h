@@ -108,8 +108,11 @@
 //
 
 #if defined( __LGT8FX8P__ ) || defined( __LGT_EEPROM_LIB_FOR_328D__ )
-	#define	lgt_eeprom_SWM_ON()   do { ECCR = 0x80; ECCR |= 0x10; } while(0);
-	#define	lgt_eeprom_SWM_OFF()  do { ECCR = 0x80; ECCR &= 0xEF; } while(0);
+	// ECCR changes need WEN (bit 7) and then the value within 6 cycles, with
+	// interrupts off: LGT_TIMED_WRITE (Arduino.h) does that. The value is read
+	// before the unlock, and bit 7 is kept clear so the second write is the update.
+	#define	lgt_eeprom_SWM_ON()   LGT_TIMED_WRITE(ECCR, (ECCR | 0x10) & 0x7F)
+	#define	lgt_eeprom_SWM_OFF()  LGT_TIMED_WRITE(ECCR, ECCR & 0x6F)
 	#define	lgt_eeprom_reset()    do { ECCR |= 0x20; } while(0)
 #else
 	#define lgt_eeprom_SWM_ON()
@@ -195,8 +198,8 @@
 
 	#if defined( __LGT8FX8P__ ) || defined( __LGT_EEPROM_LIB_FOR_328D__ )
 		#define	e2pReset()	do { ECCR |= 0x20; } while(0)
-		#define	e2pSWMON()	do { ECCR = 0x80; ECCR |= 0x10; } while(0);
-		#define	e2pSWMOFF()	do { ECCR = 0x80; ECCR &= 0xEF; } while(0);
+		#define	e2pSWMON()	LGT_TIMED_WRITE(ECCR, (ECCR | 0x10) & 0x7F)
+		#define	e2pSWMOFF()	LGT_TIMED_WRITE(ECCR, ECCR & 0x6F)
 	#else
 		#define	e2pReset()
 		#define	e2pSWMON()

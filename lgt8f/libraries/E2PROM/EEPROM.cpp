@@ -7,28 +7,23 @@ void lgt_eeprom_init( uint8_t number_of_1KB_pages )
 	switch( number_of_1KB_pages )
 	{
 		case 0: // disable EEPROM emulation
-			ECCR = 0x80; 
-			ECCR = 0x00;
+			LGT_TIMED_WRITE(ECCR, 0x00);
 		break;
 
 		case 2: // 2KB EEPROM emulation (uses 4KB of data in main Flash memory )
-			ECCR = 0x80; 
-			ECCR = 0x4C | 0x01;
+			LGT_TIMED_WRITE(ECCR, 0x4C | 0x01);
 		break;
 
 		case 4: // 4KB EEPROM emulation (uses 8KB of data in main Flash memory )
-			ECCR = 0x80; 
-			ECCR = 0x4C | 0x02;
+			LGT_TIMED_WRITE(ECCR, 0x4C | 0x02);
 		break;
 
 		case 8: // 8KB EEPROM emulation (uses 16KB of data in main Flash memory )
-			ECCR = 0x80; 
-			ECCR = 0x4C | 0x03;
+			LGT_TIMED_WRITE(ECCR, 0x4C | 0x03);
 		break;
 		
 		default: // 1KB EEPROM emulation (uses 2KB of data in main Flash memory )
-			ECCR = 0x80; 
-			ECCR = 0x4C;
+			LGT_TIMED_WRITE(ECCR, 0x4C);
 		break;
 	}
 }
@@ -38,28 +33,23 @@ void lgt_eeprom_init( uint8_t number_of_1KB_pages )
 	switch( number_of_1KB_pages )
 	{
 		case 0: // disable EEPROM emulation
-			ECCR = 0x80; 
-			ECCR = 0x00;
+			LGT_TIMED_WRITE(ECCR, 0x00);
 		break;
 
 		case 2: // 2KB EEPROM emulation (uses 4KB of data in main Flash memory )
-			ECCR = 0x80; 
-			ECCR = 0x40 | 0x01;
+			LGT_TIMED_WRITE(ECCR, 0x40 | 0x01);
 		break;
 
 		case 4: // 4KB EEPROM emulation (uses 8KB of data in main Flash memory )
-			ECCR = 0x80; 
-			ECCR = 0x40 | 0x02;
+			LGT_TIMED_WRITE(ECCR, 0x40 | 0x02);
 		break;
 
 		case 8: // 8KB EEPROM emulation (uses 16KB of data in main Flash memory )
-			ECCR = 0x80; 
-			ECCR = 0x40 | 0x03;
+			LGT_TIMED_WRITE(ECCR, 0x40 | 0x03);
 		break;
 		
 		default: // 1KB EEPROM emulation (uses 2KB of data in main Flash memory )
-			ECCR = 0x80; 
-			ECCR = 0x40;
+			LGT_TIMED_WRITE(ECCR, 0x40);
 		break;
 	}
 }
