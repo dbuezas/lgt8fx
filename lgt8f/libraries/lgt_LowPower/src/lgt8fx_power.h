@@ -116,8 +116,9 @@ do {                       \
   do {                       \
       uint8_t _sreg_p2_swd_ = SREG;  \
       cli();                 \
-      MCUSR = 0x80;          \
-      MCUSR = 0x80;          \
+      uint8_t _tmp_p2_swd_d_ = MCUSR | (uint8_t)(1 << SWDD); /* keep the reset flags */ \
+      MCUSR = _tmp_p2_swd_d_; \
+      MCUSR = _tmp_p2_swd_d_; \
       SREG = _sreg_p2_swd_;  \
   } while (0)
 
