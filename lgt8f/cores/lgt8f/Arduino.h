@@ -463,11 +463,19 @@ __inline__ void _lgt8fx_delay_cycles(const uint32_t cticks)
   #define _TUNINGNOPS_  _NOP0_
   #define _NOPSinCYCLE_ _NOP1_
 
+// 0.375 MHz for 12 MHz divided by 32
+#elif   F_CPU >= 375000L
+
+  #define _CCALCULATE_  ""
+  #define _TUNINGNOPS_  _NOP0_
+  #define _NOPSinCYCLE_ _NOP0_
+
+// 0.25 MHz (not in the menu; slower clocks wait too long)
 #else
 
   #define _CCALCULATE_  ""
   #define _TUNINGNOPS_  _NOP0_
-  #define _NOPSinCYCLE_ _NOP1_
+  #define _NOPSinCYCLE_ _NOP0_
 
 #endif
 
@@ -486,9 +494,15 @@ __inline__ void _lgt8fx_delay_cycles(const uint32_t cticks)
   #define _SBnBR_                    \
           "sbiw   %A0,4        \n\t" \
           "brcc   "
-#else
+// 0.5 MHz: 4 cycles per 8 us, 0.375 MHz: 3 cycles per 8 us
+#elif   F_CPU >= 375000L
   #define _SBnBR_                    \
           "sbiw   %A0,8        \n\t" \
+          "brcc   "
+// 0.25 MHz: 3 cycles per 12 us
+#else
+  #define _SBnBR_                    \
+          "sbiw   %A0,12       \n\t" \
           "brcc   "
 #endif
 
@@ -496,7 +510,9 @@ __inline__ void delayMicroseconds(double us)
 {
     if ( __builtin_constant_p(us)) 
     { 
-        _lgt8fx_delay_cycles((uint32_t)(F_CPU/1000000.0)*((double)us));
+        // Cast the product, not F_CPU/1000000.0 alone: that one is 1 at
+        // 1.5 MHz and 0 below 1 MHz.
+        _lgt8fx_delay_cycles((uint32_t)((F_CPU/1000000.0)*((double)us)));
         return;
     }
 
@@ -512,16 +528,17 @@ __inline__ void delayMicroseconds(double us)
     __asm__ volatile(
                 // Movw compensates for the missing cycle in
                 // the last brne below, and also prevents the
-                // compiler from inserting this one. Both operands
-                // might actually be the same register, but that's
-                // ok.
+                // compiler from inserting this one. tmp0 is
+                // early-clobber ("=&w"): _MULby3_ and _MULby5_ read
+                // %A1 after writing %A0, so they must not share a
+                // register.
       "movw   %A0, %A1     \n\t"  // 1 ( tmp = us; )
       _CCALCULATE_                // Cycle counter multiplication and subtraction if needed
       _TUNINGNOPS_
       "1:                  \n\t"
       _NOPSinCYCLE_
       _SBnBR_ "1b          \n\t"  // 4 (3 on last)
-      : "=w" (tmp0)
+      : "=&w" (tmp0)
       : "r"  (tmp1)
     );
 }
