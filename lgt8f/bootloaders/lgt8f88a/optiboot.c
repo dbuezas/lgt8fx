@@ -370,7 +370,7 @@ void appStart(uint8_t rstFlags) __attribute__ ((naked));
 /*
  * Byte address where the bootloader starts. Flash writes at or above it are
  * refused: they would erase the bootloader itself (the erase unit is the
- * whole page that holds it), or the flash used by the emulated E2PROM.
+ * whole page that holds it), or a 1 KB emulated E2PROM above it.
  */
 #define BOOT_START (0x1C00)
 #ifdef VIRTUAL_BOOT_PARTITION

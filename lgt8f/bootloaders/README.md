@@ -14,7 +14,19 @@ The word right after the code holds the optiboot version.
 
 A flash write to the bootloader's own address or above (for example a sketch that is too big) is
 refused: the bootloader replies `STK_FAILED` and avrdude stops with
-`protocol expects OK byte 0x10 but got 0x11`. The bootloader and the emulated E2PROM stay intact.
+`protocol expects OK byte 0x10 but got 0x11`. The bootloader stays intact, and so does a 1 KB emulated
+E2PROM (it sits above the bootloader). A bigger E2PROM starts below 0x7400, so the bootloader does not
+protect it from a sketch that is too big.
+
+## Baud rate
+
+The 328P, 328P SSOP20, 328D and 88D SSOP20 bootloaders find the baud rate by themselves (autobaud):
+Timer 1 measures the first byte avrdude sends (`0` = STK_GET_SYNC, or 0x1c with
+`avrdude -c urclock -p lgt8f328p`), and the UART is set from that, with U2X. Uploads work at any
+`-b` from 9600 to 115200, with no new `boards.txt` entry. Bytes that arrive while the LED flashes
+are kept in RAM, so avrdude's repeated sync bytes cannot overflow the UART. A wrong measurement
+(noise at reset, another program talking) only gives bad bytes; the watchdog then starts the sketch,
+as when no upload comes. The 88A bootloader (4 MHz) still uses a fixed 19200 baud.
 
 ## Building
 
