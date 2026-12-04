@@ -24,7 +24,8 @@
 #if defined(__LGT8FX8E__) || defined(__LGT8FX8P__)
 // After a WDT reset the WDT keeps running, so turn it off before the sketch
 // starts (the serial bootloader does this too, but not every sketch has one).
-// Only WDRF is cleared, so setup() can still read the other reset flags.
+// Only WDRF is cleared, so without a bootloader setup() can still read the
+// other reset flags. (The serial bootloader clears MCUSR itself.)
 // `used` keeps it: without it LTO dropped this function, so it never ran.
 void __patch_wdt(void) \
 	     __attribute__((naked)) \
@@ -58,8 +59,14 @@ void __lgt_wdt_vector_fix(void)
 		"sts  __lgt_wdt_r24, r24  \n\t"
 		"in   r24, __SREG__       \n\t"
 		"sts  __lgt_wdt_sreg, r24 \n\t"
-		"lds  r24, %[wdtcsr]      \n\t"
 #if defined(__LGT8FX8P__)
+		// A real WDT reset sets WDRF (and forces WDE on): never treat that as
+		// an interrupt. On the interrupt path WDRF is 0, because the
+		// bootloader or __patch_wdt cleared it at start-up.
+		"in   r24, %[mcusr]       \n\t"
+		"sbrc r24, %[wdrf]        \n\t"
+		"rjmp 1f                  \n\t"
+		"lds  r24, %[wdtcsr]      \n\t"
 		// WDT interrupt pending (WDIF), and the WDT is in interrupt mode
 		// (WDIE) or interrupt+reset mode (WDE; the hardware clears WDIE when
 		// it takes the interrupt, as on AVR)?
@@ -73,6 +80,7 @@ void __lgt_wdt_vector_fix(void)
 		// Clear WDIF (write 1). WDIE and WDE stay as they are, as on AVR.
 		"sts  %[wdtcsr], r24      \n\t"
 #else
+		"lds  r24, %[wdtcsr]      \n\t"
 		// LGT8F328D: same test as the old WDT.h (WDIE), which turns WDIE off.
 		"sbrs r24, %[wdie]        \n\t"
 		"rjmp 1f                  \n\t"
@@ -88,7 +96,7 @@ void __lgt_wdt_vector_fix(void)
 		"out  __SREG__, r24       \n\t"
 		"lds  r24, __lgt_wdt_r24  \n\t"
 		:
-		: [wdtcsr] "i" (_SFR_MEM_ADDR(WDTCSR)), [wdif] "i" (WDIF), [wdie] "i" (WDIE), [wde] "i" (WDE),
+		: [wdtcsr] "i" (_SFR_MEM_ADDR(WDTCSR)), [wdif] "i" (WDIF), [wdie] "i" (WDIE), [wde] "i" (WDE), [mcusr] "I" (_SFR_IO_ADDR(MCUSR)), [wdrf] "i" (WDRF),
 		  [nwdie] "i" ((uint8_t)~(1 << WDIE))
 	);
 }
