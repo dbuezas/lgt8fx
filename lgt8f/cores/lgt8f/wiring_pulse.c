@@ -23,6 +23,18 @@
 #include "wiring_private.h"
 #include "pins_arduino.h"
 
+// Clock cycles per iteration of the loop in countPulseASM (wiring_pulse.S)
+// that measures the pulse. On AVR it is 16:
+//   ldi, sub, 3x sbc, cp, 3x cpc, breq (not taken)  10 cycles
+//   ld r24,Z                                          2
+//   and, cp                                           2
+//   breq (taken)                                      2
+// On an LGT8F328P I measured 15.00 cycles per loop (Timer1 as reference, at
+// 32 MHz). The datasheet's instruction table lists both ld Rd,Z and the
+// branches as "1/2" cycles, so it does not say which one is shorter. With
+// the AVR value 16, pulseIn() read 16/15 (6.7 %) too long.
+#define PULSE_LOOP_CYCLES 15
+
 /* Measures the length (in microseconds) of a pulse on the pin; state is HIGH
  * or LOW, the type of pulse to measure.  Works on pulses from 2-3 microseconds
  * to 3 minutes in length, but must be called at least a few dozen microseconds
@@ -40,14 +52,15 @@ unsigned long pulseIn(uint8_t pin, uint8_t state, unsigned long timeout)
 	uint8_t stateMask = (state ? bit : 0);
 
 	// convert the timeout from microseconds to a number of times through
-	// the initial loop; it takes approximately 16 clock cycles per iteration
-	unsigned long maxloops = microsecondsToClockCycles(timeout)/16;
+	// the initial loop; it takes approximately PULSE_LOOP_CYCLES clock
+	// cycles per iteration
+	unsigned long maxloops = microsecondsToClockCycles(timeout)/PULSE_LOOP_CYCLES;
 
 	unsigned long width = countPulseASM(portInputRegister(port), bit, stateMask, maxloops);
 
 	// prevent clockCyclesToMicroseconds to return bogus values if countPulseASM timed out
 	if (width)
-		return clockCyclesToMicroseconds(width * 16 + 16);
+		return clockCyclesToMicroseconds(width * PULSE_LOOP_CYCLES + PULSE_LOOP_CYCLES);
 	else
 		return 0;
 }
