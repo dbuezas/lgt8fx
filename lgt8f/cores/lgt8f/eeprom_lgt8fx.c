@@ -13,8 +13,8 @@
   the last 2 bytes of each 1 KB for the page state; since the emulation
   works in 32-bit words, the whole last word (bytes 1020-1023) is left
   alone: writes there are ignored and reads give 0xFF, so a loop up to E2END
-  (1023) cannot damage it. Addresses past the size set in ECCR (1 KB by
-  default; see EEPROM.h's change_size()) are treated the same way.
+  (1023) cannot damage it. Addresses past the size set in ECCR (the "E2PROM size"
+  menu, E2PROM_KB; see also EEPROM.h's change_size()) are treated the same way.
   With more than 1 KB, EEPROM.h's read()/write() use "continuous" addresses
   that skip those 4 bytes, so its address N is not the same byte as
   eeprom_read_byte(N) past 1019.

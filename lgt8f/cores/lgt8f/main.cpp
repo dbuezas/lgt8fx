@@ -137,11 +137,11 @@ void __lgt_save_reset_flags(void)
 }
 
 #if defined(__LGT8FX8P__)
-// Turn on the E2PROM emulation (1 KB, the E2PROM library's default) before
-// any global constructor runs. ECCR resets to 0x0C (emulation off), and the
-// bootloader leaves it off. eeprom_lgt8fx.c needs it on. Interrupts are still
-// off here, so the two writes stay within the 6-cycle window (datasheet
-// v1.0.5, ECCR).
+// Set the E2PROM emulation to E2PROM_KB (the "E2PROM size" menu; 1 KB by
+// default, 0 = off) before any global constructor runs: ECCR resets to 0x0C
+// (off), and a bootloader may leave any value. eeprom_lgt8fx.c needs it on.
+// Interrupts are still off here, so the two writes stay within the 6-cycle
+// window (datasheet v1.0.5, ECCR).
 void __lgt_eccr_init(void) \
 	     __attribute__((naked)) \
 	     __attribute__((used)) \
@@ -149,7 +149,7 @@ void __lgt_eccr_init(void) \
 void __lgt_eccr_init(void)
 {
 	ECCR = 0x80;
-	ECCR = 0x4C;
+	ECCR = (E2PROM_KB ? 0x4C : 0x0C) | LGT_E2PROM_ECS;
 }
 #endif
 
@@ -211,8 +211,8 @@ void lgt8fx8x_init()
 // store ivref calibration value (According to the LGT8F328D databook, if VCAL is rewritten, the value of VCAL1 can be lost.)
 	_VCAL_1_ = VCAL1;
 
-// enable 1KB E2PROM 
-	LGT_TIMED_WRITE(ECCR, 0x40);
+// E2PROM emulation: E2PROM_KB ("E2PROM size" menu; 0 = off)
+	LGT_TIMED_WRITE(ECCR, (E2PROM_KB ? 0x40 : 0x00) | LGT_E2PROM_ECS);
 
 // clock source settings
 #if !defined(CLOCK_SOURCE)

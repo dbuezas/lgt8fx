@@ -72,6 +72,9 @@ board_build.f_cpu = 16000000L
 ; Clock divider: f_cpu = f_osc / 1, 2, 4, 8, 16 or 32 (here 32 MHz / 4)
 board_build.f_cpu = 8000000L
 
+; Emulated E2PROM size in KB: 0 (off), 1 (default), 2, 4, 8 (see "E2PROM size" below)
+board_build.e2prom_kb = 0
+
 ; Factory bootloaders that need another upload speed
 upload_speed = 115200
 
@@ -114,8 +117,31 @@ Tutorials and details about this board:
 - [x] [Power reduce register definitions](https://github.com/dbuezas/lgt8fx/pull/46) (by [#KooLru](https://github.com/KooLru))
 - [x] [Support for interrupts on all timers and comparators](https://github.com/dbuezas/lgt8fx/pull/40) (by [#jayzakk](https://github.com/jayzakk))
 - [x] [Arduino EEPROM API](https://github.com/dbuezas/lgt8fx/pull/64) (by [#SuperUserNameMan](https://github.com/SuperUserNameMan)
+- [x] E2PROM size menu (Tools > E2PROM size), see below
 - [ ] Lock bits. It seems this micro controller doesn't have flash lock bits.
 - [ ] V-USB (`VUsbKeyboard`, `VUsbMouse`, `VUsbDevice`, `usbdrv`): bundled, but untested on the LGT. Its assembly code counts ATmega328P cycles, and the LGT runs many instructions in fewer cycles, so the USB bit timing is most likely wrong. It only builds at 12 or 16 MHz, and V-USB needs a crystal at those clocks: pick External 12MHz or External 16MHz with divider 1 (internal 32 MHz /2 compiles, but the RC oscillator is not accurate enough).
+
+# E2PROM size
+The LGT has no real EEPROM: it emulates one in the top of the program flash, and each 1 KB of E2PROM
+uses 2 KB of flash. Tools > E2PROM size picks the size; the core turns the emulation on with it at
+start-up, and it is the default of the E2PROM library's `lgt_eeprom_init()`.
+
+| E2PROM | Flash it uses | Max sketch size | Upload |
+|---|---|---|---|
+| Off | none | 29696 | serial (bootloader) |
+| 1 KB (default) | 0x7800-0x7FFF | 29696 | serial (bootloader) |
+| 2 KB | 0x7000-0x7FFF | 28672 | programmer only |
+| 4 KB | 0x6000-0x7FFF | 24576 | programmer only |
+| 8 KB | 0x4000-0x7FFF | 16384 | programmer only |
+
+The serial bootloader sits at 0x7400-0x77FF. With 2 KB or more, the E2PROM covers it and erases it
+as soon as the sketch writes to the E2PROM, so serial uploads stop working: upload with a programmer
+(Sketch > Upload Using Programmer, e.g. LarduinoISP), and burn the bootloader again to go back to
+serial uploads. With "Off" the bootloader still takes its place, so the limit stays 29696 for serial
+uploads.
+
+Calling `lgt_eeprom_init()` with more than the menu's size uses flash that the build did not reserve
+(it may hold the sketch or the bootloader).
 
 # Timers
 This chip has more timers, each with more features than the atmega328p.

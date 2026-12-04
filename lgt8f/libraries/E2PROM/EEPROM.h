@@ -124,7 +124,9 @@
 
 	#define lgt_eeprom_free_space_per_1KB_page() ((uint16_t)1020)
 	
-	void lgt_eeprom_init( uint8_t number_of_1KB_pages = 1 );
+	// Default: the "E2PROM size" menu (E2PROM_KB, Arduino.h). A size bigger than the
+	// menu's uses flash the build did not reserve: see the readme.
+	void lgt_eeprom_init( uint8_t number_of_1KB_pages = E2PROM_KB );
 	
 	int lgt_eeprom_size( bool theoretical = false );
 	uint16_t lgt_eeprom_continuous_address_to_real_address( uint16_t address );
@@ -387,7 +389,7 @@ struct EEPtr
 
 struct EEPROMClass
 {
-	EEPROMClass() { lgt_eeprom_init(1); }
+	EEPROMClass() { lgt_eeprom_init(); }	// E2PROM_KB: the "E2PROM size" menu
 	
 	//Basic user access methods.
 	EERef operator[]( const int idx )    { return idx; }

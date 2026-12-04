@@ -6,8 +6,8 @@ void lgt_eeprom_init( uint8_t number_of_1KB_pages )
 {
 	switch( number_of_1KB_pages )
 	{
-		case 0: // disable EEPROM emulation
-			LGT_TIMED_WRITE(ECCR, 0x00);
+		case 0: // disable EEPROM emulation (0x0C: the reset value, as the core writes)
+			LGT_TIMED_WRITE(ECCR, 0x0C);
 		break;
 
 		case 2: // 2KB EEPROM emulation (uses 4KB of data in main Flash memory )

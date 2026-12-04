@@ -681,6 +681,27 @@ void sysClock(uint8_t mode);
 		: "memory");					\
 	SREG = _lgt_tw_s;					\
 } while (0)
+
+// Emulated E2PROM size in KB: 0 (off), 1, 2, 4 or 8. Set by the "E2PROM size"
+// menu (platform.txt passes -DE2PROM_KB) or PlatformIO's board_build.e2prom_kb.
+// The core turns the emulation on with this size at start-up (main.cpp), and
+// it is the E2PROM library's default. K KB use the top 2*K KB of flash.
+#ifndef E2PROM_KB
+#define E2PROM_KB 1
+#endif
+#if E2PROM_KB == 0
+#define LGT_E2PROM_ECS 0
+#elif E2PROM_KB == 1
+#define LGT_E2PROM_ECS 0
+#elif E2PROM_KB == 2
+#define LGT_E2PROM_ECS 1
+#elif E2PROM_KB == 4
+#define LGT_E2PROM_ECS 2
+#elif E2PROM_KB == 8
+#define LGT_E2PROM_ECS 3
+#else
+#error "E2PROM_KB must be 0, 1, 2, 4 or 8"
+#endif
 #endif
 
 #ifndef nop
