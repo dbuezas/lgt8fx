@@ -357,7 +357,10 @@ void SoftwareSerial::begin(long speed)
   _rx_delay_centering = _rx_delay_intrabit = _rx_delay_stopbit = _tx_delay = 0;
 
   // Precalculate the various delays, in number of 4-cycle delays
-  uint16_t bit_delay = (F_CPU / speed) / 4;
+  // The delay loop takes a 16-bit count, so cap it: below F_CPU / 262140
+  // baud (122 baud at 32 MHz) the bits would be too short.
+  uint32_t bit_delay32 = (F_CPU / speed) / 4;
+  uint16_t bit_delay = bit_delay32 > 0xFFFF ? 0xFFFF : (uint16_t)bit_delay32;
 
   // from start bit to first bit:
   //  9 or 10 (gcc 7.3.0),  7 or  8 (gcc 5.4.0),  7 or  8 (gcc 4.9.2) cycles
@@ -401,7 +404,8 @@ void SoftwareSerial::begin(long speed)
     // delay will be at 1/4th of the stopbit. This allows some extra
     // time for ISR cleanup, which makes 115200 baud at 16Mhz work more
     // reliably
-    _rx_delay_stopbit = subtract_cap(bit_delay * 3 / 4, (28 + 6) / 4);
+    // 32-bit math: bit_delay * 3 overflowed 16 bits below ~366 baud at 32 MHz.
+    _rx_delay_stopbit = subtract_cap((uint32_t)bit_delay * 3 / 4, (28 + 6) / 4);
 
 
     // Enable the PCINT for the entire port here, but never disable it
