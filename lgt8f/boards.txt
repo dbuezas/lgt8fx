@@ -79,7 +79,7 @@ menu.upload_speed=Upload speed
 
 328.menu.variant.modelD=328D (rare)
 328.menu.variant.modelD.bootloader.path=lgt8fx8e
-328.menu.variant.modelD.bootloader.file=lgt8fx8e/optiboot_lgt8f328d.hex
+328.menu.variant.modelD.bootloader.file=lgt8fx8e/optiboot_lgt8f328d_intosc.hex
 328.menu.variant.modelD.build.variant=lgt8fx8e
 
 328.menu.variant.modelP_SSOP20=328P-SSOP20 (e.g. green pseudo pro mini)
