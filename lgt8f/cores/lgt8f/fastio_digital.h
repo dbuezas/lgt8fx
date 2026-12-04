@@ -49,6 +49,7 @@
 #define _FIO_DDR_24 DDRE
 #define _FIO_DDR_25 DDRE
 #define _FIO_DDR_26 DDRE
+#define _FIO_DDR_27 DDRC
 #endif
 #endif
 
@@ -151,6 +152,7 @@
 #define _FIO_PORT_24 PORTE
 #define _FIO_PORT_25 PORTE
 #define _FIO_PORT_26 PORTE
+#define _FIO_PORT_27 PORTC
 #endif
 #endif
 
@@ -253,6 +255,7 @@
 #define _FIO_PIN_24 PINE
 #define _FIO_PIN_25 PINE
 #define _FIO_PIN_26 PINE
+#define _FIO_PIN_27 PINC
 #endif
 #endif
 
@@ -353,8 +356,9 @@
 #define _FIO_BIT_22  0
 #define _FIO_BIT_23  2
 #define _FIO_BIT_24  4
-#define _FIO_BIT_25  5
-#define _FIO_BIT_26  6
+#define _FIO_BIT_25  6	/* PE6, as in pins_arduino.h */
+#define _FIO_BIT_26  5	/* PE5 */
+#define _FIO_BIT_27  6	/* PC6 */
 #endif
 #endif
 
@@ -410,19 +414,32 @@
 #endif
 
 
-#define fastioMode(pin, dir) do {\
-	if((dir & INPUT_PULLUP) == INPUT_PULLUP) _FIO_PORT_##pin |= (1 << _FIO_BIT_##pin);\
-    if(dir == OUTPUT) _FIO_DDR_##pin |= (1 << _FIO_BIT_##pin);\
-    else _FIO_DDR_##pin &= ~(1 << _FIO_BIT_##pin); \
+// Two levels, so that a pin given as a macro (#define LED 10, E0, D10, ...)
+// is expanded to its number before it is pasted into _FIO_..._<pin> (#269).
+#define fastioMode(pin, dir)	_fastioMode(pin, dir)
+#define fastioWrite(pin, val)	_fastioWrite(pin, val)
+#define fastioRead(pin)		_fastioRead(pin)
+#define fastioToggle(pin)	_fastioToggle(pin)
+
+// Like pinMode(): INPUT_PULLUP turns the pull-up on; INPUT and ANALOG turn it
+// off; OUTPUT leaves the PORT bit as it is.
+#define _fastioMode(pin, dir) do {\
+	if ((dir) == OUTPUT) {\
+		_FIO_DDR_##pin |= (1 << _FIO_BIT_##pin);\
+	} else {\
+		_FIO_DDR_##pin &= ~(1 << _FIO_BIT_##pin);\
+		if ((dir) == INPUT_PULLUP) _FIO_PORT_##pin |= (1 << _FIO_BIT_##pin);\
+		else _FIO_PORT_##pin &= ~(1 << _FIO_BIT_##pin);\
+	}\
 } while(0)
 
-#define fastioWrite(pin, val) do {\
-	_FIO_PORT_##pin = (_FIO_PORT_##pin & ~(1 << _FIO_BIT_##pin)) | (val << _FIO_BIT_##pin);\
+#define _fastioWrite(pin, val) do {\
+	_FIO_PORT_##pin = (_FIO_PORT_##pin & ~(1 << _FIO_BIT_##pin)) | ((!!(val)) << _FIO_BIT_##pin);\
 } while(0)
 
-#define fastioRead(pin) ((_FIO_PIN_##pin >> _FIO_BIT_##pin) & 0x1)
+#define _fastioRead(pin) ((_FIO_PIN_##pin >> _FIO_BIT_##pin) & 0x1)
 
-#define fastioToggle(pin) do {\
+#define _fastioToggle(pin) do {\
 	_FIO_PIN_##pin = (1 << _FIO_BIT_##pin);\
 } while(0)
 
