@@ -28,6 +28,39 @@ are kept in RAM, so avrdude's repeated sync bytes cannot overflow the UART. A wr
 (noise at reset, another program talking) only gives bad bytes; the watchdog then starts the sketch,
 as when no upload comes. The 88A bootloader (4 MHz) still uses a fixed 19200 baud.
 
+## Bootloader without flash read (issue #345)
+
+`make <target>_noread` (for example `make lgt8f328p_noread`) builds
+`optiboot_<target>_noread.hex`, a bootloader that does not let avrdude read back what was
+uploaded before. Only `lgt8fx8p/optiboot_lgt8f328p_noread.hex` is committed (tested on a 328P board).
+`boards.txt` has no menu entry for it: burn it by hand with a LarduinoISP programmer (on its port;
+the first command erases the chip):
+
+```
+avrdude -patmega328p -cstk500v1 -P<port> -b115200 -e -Ulock:w:0x3f:m -Uefuse:w:0xff:m -Uhfuse:w:0xff:m -Ulfuse:w:0xff:m
+avrdude -patmega328p -cstk500v1 -P<port> -b115200 -Uflash:w:optiboot_lgt8f328p_noread.hex:i -Ulock:w:0x3f:m
+```
+
+(The same commands that `Burn Bootloader` runs, with the other `.hex`.)
+
+What it does:
+
+- Until the first flash page is written in a session, every flash read returns 0xFF.
+  `avrdude -U flash:r` gives an empty dump, and `-U flash:v` alone fails.
+- The first flash page write of a session erases the whole flash except the bootloader. On the 328P
+  this includes the 2 pages of the 1 KB emulated E2PROM above the bootloader. So a new sketch, for
+  example one written to dump the flash, cannot find the old sketch or its E2PROM data.
+- Verify right after an upload, in the same avrdude run, works as usual.
+- E2PROM reads return 0xFF, and E2PROM writes from avrdude (`-U eeprom:w`) are ignored.
+  Sketches can still use the E2PROM.
+
+What it does not protect:
+
+- SWD. An SWD programmer (LarduinoISP, LGTISP) can still read the chip. The datasheet does not
+  document lock bits.
+- On the 88D and 88A the E2PROM is separate data flash, and it is not erased. On the 328D the
+  E2PROM pages above the bootloader may survive. Those builds are not tested on a board.
+
 ## Building
 
 Use the avr-gcc 7.3 that the Arduino IDE installs (`arduino:avr-gcc` 7.3.0-atmel3.6.1-arduino7):

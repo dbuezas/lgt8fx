@@ -352,6 +352,21 @@ lgt8f328p: $(PROGRAM)_lgt8f328p.elf
 lgt8f328p: $(PROGRAM)_lgt8f328p.hex
 lgt8f328p: $(PROGRAM)_lgt8f328p.lst
 
+# Same, but avrdude cannot read back flash written before this session (issue #345).
+# Builds optiboot_lgt8f328p_noread.hex. See NO_READ in optiboot.c.
+lgt8f328p_noread: EXT_OSC ?= 0
+lgt8f328p_noread: TARGET = lgt8f328p_noread
+lgt8f328p_noread: MCU_TARGET = atmega328p
+lgt8f328p_noread: CFLAGS += $(COMMON_OPTIONS)
+lgt8f328p_noread: CFLAGS += '-DVIRTUAL_BOOT_PARTITION'
+lgt8f328p_noread: CFLAGS += '-DNO_READ'
+lgt8f328p_noread: AVR_FREQ ?= 16000000L 
+lgt8f328p_noread: LDSECTIONS = -Wl,--section-start=.bootv=0x0
+lgt8f328p_noread: LDSECTIONS += -Wl,--section-start=.text=0x7400 -Wl,--section-start=.version=0x77fe
+lgt8f328p_noread: $(PROGRAM)_lgt8f328p_noread.elf
+lgt8f328p_noread: $(PROGRAM)_lgt8f328p_noread.hex
+lgt8f328p_noread: $(PROGRAM)_lgt8f328p_noread.lst
+
 lgt8f328p_isp: lgt8f328p
 lgt8f328p_isp: TARGET = lgt8f328p
 lgt8f328p_isp: MCU_TARGET = atmega323p
@@ -634,7 +649,9 @@ isp-stk500: $(PROGRAM)_$(TARGET).hex
 	$(STK500-1)
 	$(STK500-2)
 
-%.elf: $(OBJ) baudcheck $(dummy)
+# Compile and link in one step, so a stale optiboot.o built with other options
+# (for example by the _noread target) is never used.
+%.elf: $(PROGRAM).c baudcheck $(dummy)
 	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $< $(LIBS)
 	$(SIZE) $@
 	@# Fail if the code (plus any .data) runs into the .version word at the end.

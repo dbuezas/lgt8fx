@@ -335,6 +335,20 @@ lgt8f88a: $(PROGRAM)_lgt8f88a.elf
 lgt8f88a: $(PROGRAM)_lgt8f88a.hex
 lgt8f88a: $(PROGRAM)_lgt8f88a.lst
 
+# Same, but avrdude cannot read back flash written before this session (issue #345).
+# Builds optiboot_lgt8f88a_noread.hex. See NO_READ in optiboot.c.
+lgt8f88a_noread: TARGET = lgt8f88a_noread
+lgt8f88a_noread: MCU_TARGET = atmega88
+lgt8f88a_noread: CFLAGS += $(COMMON_OPTIONS)
+lgt8f88a_noread: CFLAGS += '-DVIRTUAL_BOOT_PARTITION'
+lgt8f88a_noread: CFLAGS += '-DNO_READ'
+lgt8f88a_noread: AVR_FREQ ?= 4000000L 
+lgt8f88a_noread: LDSECTIONS = -Wl,--section-start=.bootv=0x0
+lgt8f88a_noread: LDSECTIONS += -Wl,--section-start=.text=0x1c00 -Wl,--section-start=.version=0x1ffa
+lgt8f88a_noread: $(PROGRAM)_lgt8f88a_noread.elf
+lgt8f88a_noread: $(PROGRAM)_lgt8f88a_noread.hex
+lgt8f88a_noread: $(PROGRAM)_lgt8f88a_noread.lst
+
 lgt8f88a_isp: lgt8f88a
 lgt8f88a_isp: TARGET = lgt8f88a
 lgt8f88a_isp: MCU_TARGET = atmega88
@@ -617,7 +631,9 @@ isp-stk500: $(PROGRAM)_$(TARGET).hex
 	$(STK500-1)
 	$(STK500-2)
 
-%.elf: $(OBJ) baudcheck $(dummy)
+# Compile and link in one step, so a stale optiboot.o built with other options
+# (for example by the _noread target) is never used.
+%.elf: $(PROGRAM).c baudcheck $(dummy)
 	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $< $(LIBS)
 	$(SIZE) $@
 	@# Fail if the code (plus any .data) runs into the .version word at the end.

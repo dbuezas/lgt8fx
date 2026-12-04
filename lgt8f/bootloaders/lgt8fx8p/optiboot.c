@@ -382,6 +382,22 @@ void appStart(uint8_t rstFlags) __attribute__ ((naked));
 /* RX pin, read by autobaud() */
 #define RX_PIN PIND
 #define RX_BIT 0
+#ifdef NO_READ
+/*
+ * NO_READ build (issue #345): avrdude cannot read back flash it did not write
+ * in the same session.
+ * - Until the first flash page is written, every flash read gives 0xFF.
+ * - The first flash page write of a session erases the whole flash except
+ *   the bootloader page: the sketch area and the 2 pages of the 1 KB
+ *   emulated E2PROM above the bootloader (the E2PROM partition is turned
+ *   off meanwhile). So nothing written before can be read back, nor read by
+ *   a new sketch.
+ * - E2PROM reads give 0xFF, and E2PROM writes are ignored (to make room).
+ * Verify right after an upload still works. SWD can still read everything.
+ */
+#define ERASE_PAGE (1024)
+#define ERASE_END (0x8000)
+#endif
 #ifdef VIRTUAL_BOOT_PARTITION
 // The sketch's own bytes 0-3 (reset vector) and 24-27 (WDT vector)
 #define savedVect ((volatile uint8_t*)(RAMSTART + SPM_PAGESIZE + 4))
@@ -607,6 +623,44 @@ int main(void) {
       EEARH = address >> 8;
       ch = EEARH >> 2;	// 1KB page size
 
+#ifdef NO_READ
+      if (pmask == 0 && bval == 'F') {
+	// First flash write of this session: erase everything but the bootloader.
+	// The E2PROM partition is turned off meanwhile, so that its 2 pages above
+	// the bootloader are erased as plain flash.
+	uint16_t a = 0;
+	ECCR = 0x80;
+	ECCR = 0x0C;
+	do {
+	  if (a != BOOT_START) {
+	    EEARH = a >> 8;
+	    EECR = 0x94;
+	    EECR = 0x92;
+	    __asm__ __volatile__ ("nop" ::);
+	    __asm__ __volatile__ ("nop" ::);
+	  }
+	  watchdogReset();
+	  a += ERASE_PAGE;
+	} while (a != ERASE_END);
+	// The erase took the jump to the bootloader at address 0 with it. Put it
+	// back now, in case this session never writes page 0: without it, the
+	// bootloader could not start after the next reset.
+	// (jmp 0x7400)
+	EEARH = 0;
+	EEARL = 0; EEDR = 0x0c;
+	EEARL = 1; EEDR = 0x94;
+	EEARL = 2; EEDR = 0x00;
+	EEARL = 3; EEDR = 0x3a;
+	EEARL = 0;
+	EECR = 0xA4;
+	EECR = 0xA2;
+	ECCR = 0x80;
+	ECCR = 0x4C;
+	EEARH = address >> 8;
+	pmask = 1;  // erased in this session
+      }
+#else
+
       if((0 == (pmask & (((uint32_t)1 << ch)))) && bval == 'F') { 
 	pmask |= ((uint32_t)1 << ch);
       	// do page erase here
@@ -615,6 +669,7 @@ int main(void) {
       	__asm__ __volatile__ ("nop" ::); 
 	__asm__ __volatile__ ("nop" ::);      
       }
+#endif
 
       // Read command terminator, start reply
       verifySpace();
@@ -622,6 +677,10 @@ int main(void) {
       // If only a partial page is to be programmed, the erase might not be complete.
       // So check that here
       //boot_spm_busy_wait();
+#ifdef NO_READ
+      // E2PROM writing is left out of this build to make room.
+      if (bval == 'F') {
+#else
       if (bval == 'E') {
 	  for(len = 0; len < length; len++) {
 	    //if(address >= 1022)
@@ -633,6 +692,7 @@ int main(void) {
 	    EECR = 0x02;
 	  }
       } else {
+#endif
 #ifdef VIRTUAL_BOOT_PARTITION
 	if ((uint16_t)(void*)address == 0) {
 	  // This is the reset vector page. We need to live-patch the code so the
@@ -675,6 +735,7 @@ int main(void) {
       bval = getch();
 
       verifySpace();
+#ifndef NO_READ
 
       if( bval == 'E') {
 	do {
@@ -685,9 +746,16 @@ int main(void) {
 	    __asm__ __volatile__ ("nop" ::);
 	    putch(EEDR);
 	} while (--length);
-      } else {
+      } else
+#endif
+      {
       	do {
 #ifdef VIRTUAL_BOOT_PARTITION
+#ifdef NO_READ
+	   if (pmask == 0 || bval == 'E')
+	     ch = 0xff;
+	   else
+#endif
 	   // Undo vector patch in bottom page so verify passes
 	   if (address < 4)			ch = savedVect[address];
 	   else if ((uint16_t)(address - 24) < 4)	ch = savedVect[address - 20];
