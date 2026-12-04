@@ -4,6 +4,10 @@
 
 # Build outputs
 *.o
+# Bootloader build outputs (the .hex files stay committed)
+lgt8f/bootloaders/**/*.elf
+lgt8f/bootloaders/**/*.lst
+lgt8f/bootloaders/**/baudcheck.tmp.sh
 
 # macOS
 .DS_Store
