@@ -1,9 +1,11 @@
 /*******************************************************************************
  * This example shows how to use the DPS2 sleep mode which is an LGT8F328P     *
- * specific sleep mode. In DPS2 mode, no need to set up IOs against leakage    *
- * current because all IOs have a weak internal pull-up resistor which         *
- * automatically turned on. Thats why the built-in LED on the MiniEVB board    *
- * will be glow dimly during sleep. Using this mode no RAM or other port state *
+ * specific sleep mode. In DPS2 mode the datasheet (v1.0.5) says all IOs       *
+ * return to input state with output drive and pull-ups disabled, so pins      *
+ * may float (seen on 32-pin MiniEVBs; one 48-pin board kept them high).       *
+ * Use external pull resistors on wake-up pins. A dim LED glow comes from      *
+ * leakage current (about 0.8-3 uA), not from a pull-up (see issue #324).      *
+ * Using this mode no RAM or other port state                                  *
  * retention. After wake up the chip will perform a complete power-on reset.   *
  * Wake up sources are: port D pin level change( INT0, INT1, RXD, TXD, etc) or *
  * Low Power RC timer or Reset pin.                                            *
