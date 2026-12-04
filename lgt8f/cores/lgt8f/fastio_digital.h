@@ -408,8 +408,8 @@
 #define _FIO_BIT_D22  0
 #define _FIO_BIT_D23  2
 #define _FIO_BIT_D24  4
-#define _FIO_BIT_D25  5
-#define _FIO_BIT_D26  6
+#define _FIO_BIT_D25  6	/* PE6, pin 25 */
+#define _FIO_BIT_D26  5	/* PE5, pin 26 */
 #endif
 #endif
 

@@ -230,8 +230,8 @@ static const uint8_t A10 = 25;
 #define D22	22 	/* PE0 */
 #define D23	23	/* PE2 */
 #define D24	24	/* PE4 */
-#define D25	26	/* PE5 */
-#define D26	25	/* PE6 */
+#define D25	25	/* PE6, A10 */
+#define D26	26	/* PE5 */
 #endif
 #endif
 
