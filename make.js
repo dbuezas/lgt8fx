@@ -11,6 +11,15 @@ const [major, minor, patch] = platforms[0].version.split(".");
 
 const newVersion = [major, minor, parseFloat(patch) + 1].join(".");
 
+// platform.txt carries the same version as the board index (the IDE shows it).
+const platformTxt = `${folder}/platform.txt`;
+fs.writeFileSync(
+  platformTxt,
+  fs
+    .readFileSync(platformTxt, "utf8")
+    .replace(/^version=.*$/m, `version=${newVersion}`)
+);
+
 const archiveFileName = `${folder}-${newVersion}.zip`;
 // The zip goes to dist/ (ignored by git): it is uploaded to the GitHub
 // release, never committed.

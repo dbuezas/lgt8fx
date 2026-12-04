@@ -173,9 +173,9 @@ I have no association with Arduino, Logic Green, Atmel or anything. I just wante
 Releases are made by hand: run the "Manual Release" action on GitHub (Actions → Manual Release → Run workflow).
 
 It does these steps:
-* Build the release zip (`dist/lgt8f-X.Y.Z.zip`, not committed) and add the new version to `package_lgt8fx_index.json` (`make.js`)
+* Write the new version into `lgt8f/platform.txt`, build the release zip (`dist/lgt8f-X.Y.Z.zip`, not committed) and add the new version to `package_lgt8fx_index.json` (`make.js`)
 * Create the GitHub release `vX.Y.Z` and upload the zip to it
-* Commit and push only `package_lgt8fx_index.json`
+* Commit and push only `package_lgt8fx_index.json` and the version line in `lgt8f/platform.txt`
 
 The action is in `.github/workflows/manual_release.yaml`.
 
