@@ -89,6 +89,23 @@ void __lgt_wdt_vector_fix(void)
 }
 #endif
 
+#if defined(__LGT8FX8P__)
+// Turn on the E2PROM emulation (1 KB, the E2PROM library's default) before
+// any global constructor runs. ECCR resets to 0x0C (emulation off), and the
+// bootloader leaves it off. eeprom_lgt8fx.c needs it on. Interrupts are still
+// off here, so the two writes stay within the 6-cycle window (datasheet
+// v1.0.5, ECCR).
+void __lgt_eccr_init(void) \
+	     __attribute__((naked)) \
+	     __attribute__((used)) \
+	     __attribute__((section(".init3")));
+void __lgt_eccr_init(void)
+{
+	ECCR = 0x80;
+	ECCR = 0x4C;
+}
+#endif
+
 // Declared weak in Arduino.h to allow user redefinitions.
 int atexit(void (* /*func*/ )()) { return 0; }
 
