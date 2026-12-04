@@ -7,11 +7,23 @@ lgtmkii.program.protocol=jtag2isp
 lgtmkii.program.tool=avrdude
 lgtmkii.program.extra_params=-Pusb
 
+# LGT8F328P running the bundled LarduinoISP sketch (Serial.begin(115200))
 avrisp.name=AVR ISP
 avrisp.communication=serial
 avrisp.protocol=stk500v1
-avrisp.speed=19200
-avrisp.program.tool=avrdude
+avrisp.speed=115200
 avrisp.program.protocol=stk500v1
+avrisp.program.speed=115200
 avrisp.program.tool=avrdude
-avrisp.program.extra_params=-P{serial.port}
+avrisp.program.extra_params=-P{serial.port} -b{program.speed}
+
+# ATmega328P (e.g. Arduino Uno/Nano) running Lgt328P_ISP:
+# https://github.com/DavidGuo-CS/OSOYOO_Arduino/blob/main/libraries/Lgt328P_ISP/Lgt328P_ISP.ino
+arduinoasisp.name=Arduino as ISP (ATmega328P)
+arduinoasisp.communication=serial
+arduinoasisp.protocol=stk500v1
+arduinoasisp.speed=19200
+arduinoasisp.program.protocol=stk500v1
+arduinoasisp.program.speed=19200
+arduinoasisp.program.tool=avrdude
+arduinoasisp.program.extra_params=-P{serial.port} -b{program.speed}
