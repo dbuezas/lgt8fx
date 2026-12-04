@@ -120,7 +120,8 @@ void wdt_ienable (const uint8_t value)
         : /* no outputs */
         : [wdtcsr]   "n" (_SFR_MEM_ADDR(WDTCSR)),
           [wdce_wde] "r" ((uint8_t)((1 << WDCE) | (1 << WDE))),
-          [wdie_val] "r" ((uint8_t) ((1 << WDIE) | (value & 0x08 ? 0x20 : 0x00) | (value & 0x07)))
+          /* WDIF is written 1 to clear a pending flag: else the sleep ends at once */
+          [wdie_val] "r" ((uint8_t) ((1 << WDIF) | (1 << WDIE) | (value & 0x08 ? 0x20 : 0x00) | (value & 0x07)))
         : "r0"
   );
 }
