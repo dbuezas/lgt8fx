@@ -50,6 +50,14 @@ platforms.unshift({
   help: {
     online: "https://github.com/dbuezas/LGT8fx/issues",
   },
+  // Pin the tools the IDE installs with the core, the same ones as Arduino's
+  // own AVR core 1.8.8. Without this, each PC used whatever avr-gcc and
+  // avrdude it already had (or none: #312, #329, #332).
+  toolsDependencies: [
+    { packager: "arduino", name: "avr-gcc", version: "7.3.0-atmel3.6.1-arduino7" },
+    { packager: "arduino", name: "avrdude", version: "8.0.0-arduino1" },
+    { packager: "arduino", name: "arduinoOTA", version: "1.3.0" },
+  ],
   boards: [
     { name: "LGT8F328P-LQFP32 MiniEVB" },
     { name: "LGT8F328P-LQFP48 MiniEVB" },
