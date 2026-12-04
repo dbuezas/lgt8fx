@@ -12,11 +12,30 @@ Optiboot (stk500v1, the `arduino` protocol in avrdude) for the LGT chips:
 
 The word right after the code holds the optiboot version.
 
+Only the 328P `.hex` files are built from the current source and tested on a board. The other `.hex`
+files are older builds (from 2019) that I could not test: they do not have the changes below
+(autobaud, the write protection, the vector 26 start). Build them with `make <target>`.
+
 A flash write to the bootloader's own address or above (for example a sketch that is too big) is
 refused: the bootloader replies `STK_FAILED` and avrdude stops with
 `protocol expects OK byte 0x10 but got 0x11`. The bootloader stays intact, and so does a 1 KB emulated
 E2PROM (it sits above the bootloader). A bigger E2PROM starts below 0x7400, so the bootloader does not
 protect it from a sketch that is too big.
+
+## Where the sketch starts
+
+These chips have no hardware boot section: they always start at address 0. So the bootloader
+puts a jump to itself in the sketch's reset vector, and moves the sketch's own reset jump to another
+vector, where it jumps after the upload or the timeout. In the 328P, 328P SSOP20 and 328D
+bootloaders that is vector 26 (0x68), which the chip does not use (reserved in the datasheet): a
+normal sketch built with this core has a `jmp` there (`main.cpp` adds vectors 26-29). The WDT vector
+then keeps the sketch's own `ISR(WDT_vect)`. A sketch without a `jmp` at 0x68 (for example one built
+for a plain ATmega328P, or with its own `main()`) still gets its reset jump in the WDT vector, as with
+the older bootloaders. The test is one byte: 0x94 (the second byte of `jmp`) at 0x69, both at upload
+and when the bootloader starts the sketch. A sketch for a plain ATmega328P whose data happens to have
+0x94 at 0x69 would get 4 of its bytes overwritten; checking all 4 bytes does not fit in the SSOP20
+bootloader. The core handles both cases, and the factory
+bootloaders, which also use the WDT vector (see `__lgt_wdt_vector_fix` in `cores/lgt8f/main.cpp`).
 
 ## Baud rate
 
