@@ -8,13 +8,30 @@ jobs:
       contents: write
     steps:
     - uses: actions/checkout@v3
-    - name: Set env
+      with:
+        fetch-depth: 0 # full history, for the rebase below
+    - name: Build the zip and update the board index
       run: echo "RELEASE_VERSION=$(node make.js)" >> $GITHUB_ENV
-    - name: Commit & Push changes
-      uses: stefanzweifel/git-auto-commit-action@v4
+    # Create the release (and upload the zip) before the index is pushed, so
+    # the published index never points to a release that does not exist yet.
     - uses: ncipollo/release-action@v1
       with:
         makeLatest: true
         generateReleaseNotes: true
         tag: "v${{env.RELEASE_VERSION}}"
-        artifacts: "lgt8f-${{env.RELEASE_VERSION}}.zip"
+        commit: ${{ github.sha }}
+        artifacts: "dist/lgt8f-${{env.RELEASE_VERSION}}.zip"
+        # A re-run after a failed push finds the release already there:
+        # update it instead of failing.
+        allowUpdates: true
+    # master may have moved while this ran: put the index commit on top.
+    - name: Rebase on the latest branch
+      run: |
+        git config user.name "github-actions[bot]"
+        git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+        git pull --rebase --autostash origin "${{ github.ref_name }}"
+    - name: Commit & push the board index only
+      uses: stefanzweifel/git-auto-commit-action@v4
+      with:
+        commit_message: "Release v${{env.RELEASE_VERSION}}"
+        file_pattern: package_lgt8fx_index.json

@@ -168,19 +168,16 @@ PS: Just want to say thanks for this git, helped me a lot!
 
 I have no association with Arduino, Logic Green, Atmel or anything. I just wanted to have a convenient way to use these boards and get them to work without hacks at max speed
 
-# Automated Releases
+# Releases
 
-Each time a PR is merged, the release action will be triggered.
+Releases are made by hand: run the "Manual Release" action on GitHub (Actions → Manual Release → Run workflow).
 
-The following steps are executed
-* Generate the release artefacts (the lgt8f-1.0.x.zip file)
-* Update the `package_lgt8fx_index.json` file with the new version
-* Commit and push those changes to the repository
-* Generate a release with the artefact.
+It does these steps:
+* Build the release zip (`dist/lgt8f-X.Y.Z.zip`, not committed) and add the new version to `package_lgt8fx_index.json` (`make.js`)
+* Create the GitHub release `vX.Y.Z` and upload the zip to it
+* Commit and push only `package_lgt8fx_index.json`
 
-PRs that only touch the `readme.md` file, or the `/docs` folder will NOT trigger a release.
-
-The action can be found here: https://github.com/dbuezas/lgt8fx/blob/master/.github/workflows/release.yml
+The action is in `.github/workflows/manual_release.yaml`.
 
 # Download stats
 
