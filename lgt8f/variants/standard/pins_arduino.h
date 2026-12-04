@@ -450,11 +450,9 @@ const uint8_t PROGMEM digital_pin_to_timer_PGM[] = {
 	NOT_ON_TIMER, /* 17- port C3 */
 	NOT_ON_TIMER, /* 18- port C4 */
 	NOT_ON_TIMER, /* 19- port C5 */
+#if defined(__LGT8FX8E__) || defined(__LGT8FX8P__)
 	NOT_ON_TIMER, /* 20- port E1 */
 	NOT_ON_TIMER, /* 21- port E3 */
-#if defined(__LGT8FX8E__)
-	LGTDAO1,      /* 22- port E0 */
-#endif
 #if defined(__LGT8FX8P48__)
 	NOT_ON_TIMER, /* 22- port B6 */
 	NOT_ON_TIMER, /* 23- port C7 */
@@ -474,9 +472,25 @@ const uint8_t PROGMEM digital_pin_to_timer_PGM[] = {
 	NOT_ON_TIMER, /* 37- port F5 */
 	NOT_ON_TIMER, /* 38- port F6 */
 	NOT_ON_TIMER, /* 39- port F7 */
+#else
+#if defined(__LGT8FX8E__)
+	LGTDAO1,      /* 22- port E0 */
+#else
+	NOT_ON_TIMER, /* 22- port E0 */
 #endif
-
+	NOT_ON_TIMER, /* 23- port E2 */
+	NOT_ON_TIMER, /* 24- port E4 */
+	NOT_ON_TIMER, /* 25- port E6 */
+	NOT_ON_TIMER, /* 26- port E5 */
+	NOT_ON_TIMER, /* 27- port C6 */
+#endif
+#endif
 };
+
+// Every pin table must have one entry per pin (compile error otherwise).
+typedef char lgt_check_pin_tables[
+	(sizeof(digital_pin_to_timer_PGM) == sizeof(digital_pin_to_port_PGM) &&
+	 sizeof(digital_pin_to_bit_mask_PGM) == sizeof(digital_pin_to_port_PGM)) ? 1 : -1];
 
 #endif
 
