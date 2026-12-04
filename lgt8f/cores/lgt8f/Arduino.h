@@ -631,6 +631,27 @@ long map(long, long, long, long, long);
 #define	INT_OSC	0
 #define	EXT_OSC	1
 void sysClock(uint8_t mode);
+
+// Registers with a timed unlock (CLKPR, PMCR, PMX2, IOCR, PMXCR, ECCR, ...):
+// write 0x80, then the new value within a few cycles (datasheet v1.0.5: 4 to
+// 6 cycles, depending on the register). An interrupt between the two writes
+// breaks the sequence, so interrupts are held off. The value is computed
+// with interrupts already off, so it may read the register itself (a
+// read-modify-write that no ISR can cut). Both values are in registers
+// before the first write, so the second write follows 2 cycles later.
+#define LGT_TIMED_WRITE(reg, value) do {			\
+	uint8_t _lgt_tw_s = SREG;				\
+	__asm__ __volatile__ ("cli" ::: "memory");		\
+	uint8_t _lgt_tw_v = (value);				\
+	__asm__ __volatile__ (					\
+		"sts %[r], %[unlock]"	"\n\t"			\
+		"sts %[r], %[v]"	"\n\t"			\
+		:: [r] "n" (_SFR_MEM_ADDR(reg)),		\
+		   [unlock] "r" ((uint8_t)0x80),		\
+		   [v] "r" (_lgt_tw_v)				\
+		: "memory");					\
+	SREG = _lgt_tw_s;					\
+} while (0)
 #endif
 
 #ifndef nop

@@ -126,44 +126,34 @@ void sysClock(uint8_t mode)
 {
 	if(mode == EXT_OSC) {
 		// set to right prescale
-		CLKPR = 0x80;
-		CLKPR = 0x01;	
+		LGT_TIMED_WRITE(CLKPR, 0x01);
 
 		asm volatile ("nop");
 		asm volatile ("nop");
 
 		// enable external crystal
-		PMCR = 0x80;
-		PMCR = 0x97;
-		
-		// waiting for crystal stable
-		for(GPIOR0 = 0xff; GPIOR0 > 0; --GPIOR0);
-		for(GPIOR0 = 0xff; GPIOR0 > 0; --GPIOR0);
+		LGT_TIMED_WRITE(PMCR, 0x97);
+
+		// waiting for crystal stable (about as long as the two old GPIOR0
+		// loops, ~4000 cycles, without using the sketch's GPIOR0)
+		_lgt8fx_delay_cycles(4096);
 
 		// switch to external crystal
-		PMCR = 0x80;
-		PMCR = 0xb7;
+		LGT_TIMED_WRITE(PMCR, 0xb7);
 
 		// waiting for crystal stable
-		for(GPIOR0 = 0xff; GPIOR0 > 0; --GPIOR0);
-		for(GPIOR0 = 0xff; GPIOR0 > 0; --GPIOR0);
+		_lgt8fx_delay_cycles(4096);
 		// set to right prescale
-		CLKPR = 0x80;
-		CLKPR = 0x00;	
+		LGT_TIMED_WRITE(CLKPR, 0x00);
 	} else if(mode == INT_OSC) {
 		// prescaler settings
-		CLKPR = 0x80;
-		CLKPR = 0x01;	
+		LGT_TIMED_WRITE(CLKPR, 0x01);
 
 		// switch to internal crystal
-		GPIOR0 = PMCR & 0x9f;
-		PMCR = 0x80;
-		PMCR = GPIOR0;
+		LGT_TIMED_WRITE(PMCR, PMCR & 0x9f);
 
 		// disable external crystal
-		GPIOR0 = PMCR & 0xfb;
-		PMCR = 0x80;
-		PMCR = GPIOR0;
+		LGT_TIMED_WRITE(PMCR, PMCR & 0xfb);
 	}
 }	
         // In 328D, save of reference voltage1 calibration value
@@ -172,9 +162,7 @@ uint8_t _VCAL_1_;
 void lgt8fx8x_init()
 {
 #if defined(__LGT8F_SSOP20__)
-	GPIOR0 = PMXCR | 0x07;
-	PMXCR = 0x80;
-	PMXCR = GPIOR0;
+	LGT_TIMED_WRITE(PMXCR, PMXCR | 0x07);
 #endif
 
 #if defined(__LGT8FX8E__)
@@ -182,8 +170,7 @@ void lgt8fx8x_init()
 	_VCAL_1_ = VCAL1;
 
 // enable 1KB E2PROM 
-	ECCR = 0x80;
-	ECCR = 0x40;
+	LGT_TIMED_WRITE(ECCR, 0x40);
 
 // clock source settings
 #if !defined(CLOCK_SOURCE)
@@ -191,20 +178,16 @@ void lgt8fx8x_init()
 		// switch to external crystal
 		sysClock(EXT_OSC);
 	} else {
-		CLKPR = 0x80;
-		CLKPR = 0x01;
+		LGT_TIMED_WRITE(CLKPR, 0x01);
 	}
 #endif // CLOCK_SOURCE
 #else
 	// enable 32KRC for WDT
-	GPIOR0 = PMCR | 0x10;
-	PMCR = 0x80;
-	PMCR = GPIOR0;
+	LGT_TIMED_WRITE(PMCR, PMCR | 0x10);
 
 #if !defined(CLOCK_SOURCE)
 	// clock scalar to 16MHz
-	CLKPR = 0x80;
-	CLKPR = 0x01;
+	LGT_TIMED_WRITE(CLKPR, 0x01);
 #endif // CLOCK_SOURCE
 #endif
 }
@@ -227,25 +210,24 @@ void lgt8fx8x_clk_src()
 #if !defined(F_DIV)
 #define F_DIV	(F_OSC / F_CPU)
 #endif
-    CLKPR = 0x80;
     #if F_DIV <= 1
-        CLKPR = 0x00;
+        LGT_TIMED_WRITE(CLKPR, 0x00);
     #elif F_DIV <= 2
-        CLKPR = 0x01;
+        LGT_TIMED_WRITE(CLKPR, 0x01);
     #elif F_DIV <= 4
-        CLKPR = 0x02;
+        LGT_TIMED_WRITE(CLKPR, 0x02);
     #elif F_DIV <= 8
-        CLKPR = 0x03;
+        LGT_TIMED_WRITE(CLKPR, 0x03);
     #elif F_DIV <= 16
-        CLKPR = 0x04;
+        LGT_TIMED_WRITE(CLKPR, 0x04);
     #elif F_DIV <= 32
-        CLKPR = 0x05;
+        LGT_TIMED_WRITE(CLKPR, 0x05);
     #elif F_DIV <= 64
-        CLKPR = 0x06;
+        LGT_TIMED_WRITE(CLKPR, 0x06);
     #elif F_DIV <= 128
-        CLKPR = 0x07;
+        LGT_TIMED_WRITE(CLKPR, 0x07);
     #else
-        CLKPR = 0x08;
+        LGT_TIMED_WRITE(CLKPR, 0x08);
     #endif
 #endif
 }
