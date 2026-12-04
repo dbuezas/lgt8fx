@@ -1,6 +1,10 @@
 #ifndef LowPower_h
 #define LowPower_h
 
+// period_t is also defined, identically, in PMU.h: define it only
+// once, so a sketch can include both libraries.
+#ifndef LGT_PERIOD_T_DEFINED
+#define LGT_PERIOD_T_DEFINED
 enum period_t
 {
     SLEEP_64MS,
@@ -15,6 +19,7 @@ enum period_t
     SLEEP_32S,
     SLEEP_FOREVER = 0xFF
 };
+#endif
 
 enum hfosc_t
 {
