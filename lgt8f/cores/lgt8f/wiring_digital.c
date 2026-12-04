@@ -233,6 +233,10 @@ void digitalToggle(uint8_t pin)
 #if defined(__LGT8FX8P__)
 	uint8_t bit = digitalPinToBitMask(pin);
 	uint8_t port = digitalPinToPort(pin);
+
+	if (port == NOT_A_PIN) return;
+
+	// Writing 1 to a PINx bit toggles the PORTx bit.
 	*portInputRegister(port) = bit;
 #elif defined(__LGT8FX8E__)
 	if(digitalRead(pin) == LOW) {
