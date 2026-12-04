@@ -106,17 +106,31 @@ uint16_t lgt_eeprom_continuous_address_to_real_address( uint16_t address )
 
 	return address;
 }
+
+// The real address of a byte the sketch may use, or 0xFFFF if there is none:
+// - continuous mode: address < lgt_eeprom_size(false), checked before the
+//   translation (after it, the last 4 bytes of every 1 KB page beyond the
+//   first were compared against the smaller usable size and refused);
+// - real address mode: address < lgt_eeprom_size(true); for a write also not
+//   one of the last 4 bytes of a 1 KB page, which hold the page flags.
+static uint16_t lgt_eeprom_checked_address( uint16_t address, bool real_address_mode, bool write )
+{
+	if ( real_address_mode )
+	{
+		if ( address >= (uint16_t)lgt_eeprom_size( true ) ) return 0xFFFF;
+		if ( write && ( address & 0x3FF ) >= lgt_eeprom_free_space_per_1KB_page() ) return 0xFFFF;
+		return address;
+	}
+	if ( address >= (uint16_t)lgt_eeprom_size( false ) ) return 0xFFFF;
+	return lgt_eeprom_continuous_address_to_real_address( address );
+}
 #endif
 
 #if defined( __LGT8FX8P__ ) || defined( __LGT_EEPROM_LIB_FOR_328D__ )
 uint8_t lgt_eeprom_read_byte( uint16_t address, bool real_address_mode )
 {
-	if ( ! real_address_mode )
-	{
-		address = lgt_eeprom_continuous_address_to_real_address( address );
-	}
-
-	if ( address >= (uint16_t)lgt_eeprom_size( real_address_mode ) ) return 0;
+	address = lgt_eeprom_checked_address( address, real_address_mode, false );
+	if ( address == 0xFFFF ) return 0;
 
 	EEARL = address & 0xff;
 	EEARH = (address >> 8); 
@@ -147,12 +161,8 @@ uint8_t lgt_eeprom_read_byte( uint16_t address )
 void lgt_eeprom_write_byte( uint16_t address, uint8_t value, bool real_address_mode )
 {
 
-	if ( ! real_address_mode )
-	{
-		address = lgt_eeprom_continuous_address_to_real_address( address );
-	}
-	
-	if ( address >= (uint16_t)lgt_eeprom_size( real_address_mode ) ) return;
+	address = lgt_eeprom_checked_address( address, real_address_mode, true );
+	if ( address == 0xFFFF ) return;
 	
 	uint8_t	__bk_sreg = SREG;
 
