@@ -42,7 +42,7 @@ Using LGT8F328x MCU the Interrupt Service Routine of the WDT used for timing the
 #### Wake-up sources during sleep
 | **LGT8F328P**  |   PC INT  |INT0/1<br>level|INT0/1<br>edge| TWI addr. match|Timer2| WDT |PD level change|
 | -------------- | :-------: | :-----------: | :----------: | :------------: | :--: | :-: | :-----------: |
-| **Power-Down** |    Yes    |      Yes      |              |       Yes      |  Yes |     |      Yes      |
+| **Power-Down** |    Yes    |      Yes      |              |       Yes      |  Yes | Yes |      Yes      |
 |  **Standby**   |    Yes    |      Yes      |      Yes     |       Yes      |  Yes | Yes |      Yes      |
 |**Ext.standby** |    Yes    |      Yes      |      Yes     |       Yes      |  Yes | Yes |      Yes      |
 |**Deep Sleep**  |           |               |              |                |      |     |      Yes      |
@@ -65,6 +65,7 @@ For ease of use, the names of the ATmega328 sleep modes have been retained in th
 - Follow the design guide about pull up resistors, connected and unconnected pin levels to reduce current consumption.
 - Turn off all unused modules before entering any powerSleep modes. Only the ADC can be turned off with LowPower class. [Watch the additional disabling functions for internal modules](#additional-disabling-functions-for-internal-modules)
 - **WDT ISR not available.**
+- On my board, after the chip was programmed through its SWD port (ISP), the ADC Noise Reduction, Save and DPS0/DPS1 modes ended at once, even with no wake-up source enabled, until the board was power cycled. A reset or a serial upload was not enough. Idle mode was not affected.
 <br>
 
 Basic usage:
@@ -112,6 +113,7 @@ Basic usage:
   --This function completely turn off MCU for the specified time or forever and also turn off the listed devices <br>
   --Wake up sources: Port D level change. Wake up from DPS2 identical with reset. All register and RAM data will loss. <br>
   --Available sleep periods: SLEEP_128MS, SLEEP_256MS, SLEEP_512MS, SLEEP_1S, SLEEP_FOREVER <br>
+  --The LPRC timer is not calibrated: on my board SLEEP_1S gave a reset every ~2.55 s. <br>
 <br>
 <br>
 
