@@ -17,6 +17,25 @@ Now the boards appear in the IDE. You can also select clock speeds, [upload spee
 
 32Mhz is twice as fast as a conventional arduino nano! Actually _even faster_ as many operations take less clock cycles than in the atmega328p. Check out some [benchmarks](https://github.com/dbuezas/lgt8fx/discussions/77)
 
+# Uploading
+
+## Through the serial port (bootloader)
+
+Select the port and click Upload, as with any Arduino. If the upload fails with `not in sync`, check `Tools`/`Upload speed`:
+
+- **57600**: the bootloader of this core (the one `Burn Bootloader` writes).
+- **115200** or **19200**: some boards come with a different factory bootloader. Try these if 57600 does not work.
+
+After a watchdog reset, the core turns the watchdog off before `setup()`, so a sketch that uses the watchdog can still be replaced by a normal upload.
+
+## Through a programmer (no bootloader, or to burn one)
+
+Use a second LGT board with the bundled LarduinoISP sketch as programmer. The guide is in [LarduinoISP/readme.md](lgt8f/libraries/LarduinoISP/readme.md): wiring, how to burn the bootloader, and how to recover a board that does not answer any more.
+
+- **The capacitor on the programmer's reset:** avrdude toggles DTR when it opens the port, and DTR resets the programmer board. A capacitor (e.g. 10 µF) between the programmer's `RESET` and `VCC` pins (as in the guide) keeps it running. Without it, the upload usually still works, about 2 s slower, because the programmer restarts first (#319).
+- **Some purple LQFP32 boards** may not work as programmers (seen with both CH9340C and CH340C USB chips). On some with a CH9340C, lifting pin 8 of that chip fixed it; on others it did not (#312). If your programmer gives `not in sync` or reads signature `0x000000`, try another board as programmer.
+- In my experience, loose jumper wires cause many failures: keep the wires short and firm.
+
 # Recommended read
 
 Tutorials and details about this board:
