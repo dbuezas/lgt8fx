@@ -709,8 +709,9 @@ int main(void) {
 	  for(len = 0; len < length; len++) {
 	    //if(address >= 1022)
 	 	//break;
-	    EEARL = address++;
+	    EEARL = address;
 	    EEARH = address >> 8;
+	    address++;
 	    EEDR = buff[len];
 	    EECR = 0x04;
 	    EECR = 0x02;
@@ -783,8 +784,9 @@ int main(void) {
 
       if( bval == 'E') {
 	do {
-	    EEARL = address++;
+	    EEARL = address;
 	    EEARH = address >> 8;
+	    address++;
 	    EECR = 0x01;
 	    asm("nop"); asm("nop");
 	    //if( address >= 1022)
