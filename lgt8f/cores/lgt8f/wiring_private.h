@@ -34,6 +34,19 @@
 extern "C"{
 #endif
 
+// PWM channels TIMER0A ... (index timer - TIMER0A): the TCCRnA register, its
+// COMnx1 bit and the OCR register, as data addresses (all below 0x100), and
+// whether the OCR is 16 bits (high byte first). tccr 0: no such channel.
+typedef struct { uint8_t tccr, com, ocr, wide; } lgt_pwm_t;
+extern const lgt_pwm_t lgt_pwm_PGM[] PROGMEM;
+#if defined(__LGT8FX8P__)
+#define LGT_PWM_LAST TIMER3C
+#else
+#define LGT_PWM_LAST TIMER2B
+#endif
+// The channel's table entry, or 0 if the timer is not a PWM channel.
+const lgt_pwm_t *lgt_pwm_channel(uint8_t timer);
+
 #ifndef cbi
 #define cbi(sfr, bit) (_SFR_BYTE(sfr) &= ~_BV(bit))
 #endif

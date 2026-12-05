@@ -220,216 +220,46 @@ int analogRead(uint8_t pin)
 
 void analogWrite(uint8_t pin, int val)
 {
-	// We need to make sure the PWM output is enabled for those pins
-	// that support it, as we turn it off when digitally reading or
-	// writing with them.  Also, make sure the pin is in output mode
-	// for consistenty with Wiring, which doesn't require a pinMode
-	// call for the analog output pins.
-	
-	if(LGT_NOT_DACO(pin)) {
-		pinMode(pin, OUTPUT);
+	uint8_t timer = digitalPinToTimer(pin);
+
+#if defined(__LGT8FX8E__) || defined(__LGT8FX8P__)
+	// DAC output (pinMode(pin, ANALOG) turns the DAC on): any value, 0 and
+	// 255 too
+	if (timer == LGTDAO0) { DAL0 = val; return; }
+#endif
+#if defined(__LGT8FX8E__)
+	if (timer == LGTDAO1) { DAL1 = val; return; }
+#endif
+
+	// Like Wiring, analogWrite() makes the pin an output.
+	pinMode(pin, OUTPUT);
+
+	const lgt_pwm_t *e = lgt_pwm_channel(timer);
+	if (!e || val <= 0 || val >= 255) {
+		// 0 (or less) and 255 (or more) are plain LOW and HIGH (this also
+		// turns the PWM off); a pin without PWM is LOW below 128
+		digitalWrite(pin, val < 128 ? LOW : HIGH);
+		return;
 	}
 
-	if (val == 0 && LGT_NOT_DACO(pin))
-	{
-		digitalWrite(pin, LOW);
+	volatile uint8_t *ocr = (volatile uint8_t *)(uint16_t)pgm_read_byte(&e->ocr);
+	volatile uint8_t *tccr = (volatile uint8_t *)(uint16_t)pgm_read_byte(&e->tccr);
+	uint8_t oldSREG = SREG;
+	cli();
+	if (pgm_read_byte(&e->wide)) ocr[1] = 0;	// 16-bit OCR: high byte first
+	*ocr = val;
+	*tccr |= pgm_read_byte(&e->com);
+#if defined(__LGT8FX8P__)
+	// Timer 3 outputs are PF1-PF3. On the QFP32 and SSOP20, PF1/PF2 share the
+	// D1/D2 pins: PF drives the pin and PD1/PD2 become inputs.
+	if (timer >= TIMER3A) {
+		uint8_t f = timer == TIMER3A ? _BV(DDF1) : timer == TIMER3B ? _BV(DDF2) : _BV(DDF3);
+#if !defined(__LGT8FX8P48__)
+		if (timer != TIMER3C) DDRD &= ~(f);	// PF1/PF2 are bits 1/2, like PD1/PD2
+#endif
+		DDRF |= f;
 	}
-	else if (val == 255 && LGT_NOT_DACO(pin))
-	{
-		digitalWrite(pin, HIGH);
-	}
-	else
-	{
-		switch(digitalPinToTimer(pin))
-		{
-			// XXX fix needed for atmega8
-			#if defined(TCCR0) && defined(COM00) && !defined(__AVR_ATmega8__)
-			case TIMER0A:
-				// connect pwm to pin on timer 0
-				sbi(TCCR0, COM00);
-				OCR0 = val; // set pwm duty
-				break;
-			#endif
-
-			#if defined(TCCR0A) && defined(COM0A1)
-			case TIMER0A:
-				// connect pwm to pin on timer 0, channel A
-				sbi(TCCR0A, COM0A1);
-				OCR0A = val; // set pwm duty
-				break;
-			#endif
-
-			#if defined(TCCR0A) && defined(COM0B1)
-			case TIMER0B:
-				// connect pwm to pin on timer 0, channel B
-				sbi(TCCR0A, COM0B1);
-				OCR0B = val; // set pwm duty
-				break;
-			#endif
-
-			#if defined(TCCR1A) && defined(COM1A1)
-			case TIMER1A:
-				// connect pwm to pin on timer 1, channel A
-				sbi(TCCR1A, COM1A1);
-				OCR1A = val; // set pwm duty
-				break;
-			#endif
-
-			#if defined(TCCR1A) && defined(COM1B1)
-			case TIMER1B:
-				// connect pwm to pin on timer 1, channel B
-				sbi(TCCR1A, COM1B1);
-				OCR1B = val; // set pwm duty
-				break;
-			#endif
-
-			#if defined(TCCR1A) && defined(COM1C1)
-			case TIMER1C:
-				// connect pwm to pin on timer 1, channel C
-				sbi(TCCR1A, COM1C1);
-				OCR1C = val; // set pwm duty
-				break;
-			#endif
-
-			#if defined(TCCR2) && defined(COM21)
-			case TIMER2:
-				// connect pwm to pin on timer 2
-				sbi(TCCR2, COM21);
-				OCR2 = val; // set pwm duty
-				break;
-			#endif
-
-			#if defined(TCCR2A) && defined(COM2A1)
-			case TIMER2A:
-				// connect pwm to pin on timer 2, channel A
-				sbi(TCCR2A, COM2A1);
-				OCR2A = val; // set pwm duty
-				break;
-			#endif
-
-			#if defined(TCCR2A) && defined(COM2B1)
-			case TIMER2B:
-				// connect pwm to pin on timer 2, channel B
-				sbi(TCCR2A, COM2B1);
-				OCR2B = val; // set pwm duty
-				break;
-			#endif
-
-			#if defined(TCCR3A) && defined(COM3A1)
-			case TIMER3A:
-				// connect pwm to pin on timer 3, channel A
-				// and switch pin data direction of PORTD to input and PORTE to output
-				sbi(TCCR3A,COM3A1);
-				#if !defined(__LGT8FX8P48__)
-				cbi(DDRD,DDD1);
-				#endif
-				sbi(DDRF,DDF1);
-				OCR3A = val; // set pwm duty
-				break;
-			#endif
-
-			#if defined(TCCR3A) && defined(COM3B1)
-			case TIMER3B:
-				// connect pwm to pin on timer 3, channel B
-				// and switch pin data direction of PORTD to input and PORTE to output
-				sbi(TCCR3A,COM3B1);
-				#if !defined(__LGT8FX8P48__)
-				cbi(DDRD,DDD2);
-				#endif
-				sbi(DDRF,DDF2);
-				OCR3B = val; // set pwm duty
-				break;
-			#endif
-
-			#if defined(TCCR3A) && defined(COM3C1)
-			case TIMER3C:
-				// connect pwm to pin on timer 3, channel C
-				sbi(TCCR3A, COM3C1);
-				sbi(DDRF,DDF3);
-				OCR3C = val; // set pwm duty
-				break;
-			#endif
-
-			#if defined(TCCR4A)
-			case TIMER4A:
-				//connect pwm to pin on timer 4, channel A
-				sbi(TCCR4A, COM4A1);
-				#if defined(COM4A0)		// only used on 32U4
-				cbi(TCCR4A, COM4A0);
-				#endif
-				OCR4A = val;	// set pwm duty
-				break;
-			#endif
-			
-			#if defined(TCCR4A) && defined(COM4B1)
-			case TIMER4B:
-				// connect pwm to pin on timer 4, channel B
-				sbi(TCCR4A, COM4B1);
-				OCR4B = val; // set pwm duty
-				break;
-			#endif
-
-			#if defined(TCCR4A) && defined(COM4C1)
-			case TIMER4C:
-				// connect pwm to pin on timer 4, channel C
-				sbi(TCCR4A, COM4C1);
-				OCR4C = val; // set pwm duty
-				break;
-			#endif
-				
-			#if defined(TCCR4C) && defined(COM4D1)
-			case TIMER4D:				
-				// connect pwm to pin on timer 4, channel D
-				sbi(TCCR4C, COM4D1);
-				#if defined(COM4D0)		// only used on 32U4
-				cbi(TCCR4C, COM4D0);
-				#endif
-				OCR4D = val;	// set pwm duty
-				break;
-			#endif
-
-							
-			#if defined(TCCR5A) && defined(COM5A1)
-			case TIMER5A:
-				// connect pwm to pin on timer 5, channel A
-				sbi(TCCR5A, COM5A1);
-				OCR5A = val; // set pwm duty
-				break;
-			#endif
-
-			#if defined(TCCR5A) && defined(COM5B1)
-			case TIMER5B:
-				// connect pwm to pin on timer 5, channel B
-				sbi(TCCR5A, COM5B1);
-				OCR5B = val; // set pwm duty
-				break;
-			#endif
-
-			#if defined(TCCR5A) && defined(COM5C1)
-			case TIMER5C:
-				// connect pwm to pin on timer 5, channel C
-				sbi(TCCR5A, COM5C1);
-				OCR5C = val; // set pwm duty
-				break;
-			#endif
-			#if defined(__LGT8FX8E__) || defined(__LGT8FX8P__)
-			case LGTDAO0:
-				DAL0 = val; 
-				break;
-			#endif
-			#if defined(__LGT8FX8E__)
-			case LGTDAO1:
-				DAL1 = val;
-				break;
-			#endif
-			case NOT_ON_TIMER:
-			default:
-				if (val < 128) {
-					digitalWrite(pin, LOW);
-				} else {
-					digitalWrite(pin, HIGH);
-				}
-		}
-	}
+#endif
+	SREG = oldSREG;
 }
 
