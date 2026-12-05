@@ -234,9 +234,11 @@
 
 			int size( bool theoretical = false ) { return lgt_eeprom_size( theoretical ); }
 			
-			// Sizes above 1 KB use more flash below the E2PROM area (2 KB -> 4 KB, ...).
-			// With the serial bootloader at 0x7400 that overwrites the bootloader and the
-			// end of the sketch on the first write. See the note at the top of this file.
+			// Sizes above 1 KB use more flash below the E2PROM area (2 KB -> 4 KB, ...),
+			// which may hold the end of the sketch. On the 328P a size that would cover
+			// the serial bootloader gets the biggest one that does not (lgt_e2prom_max_kb()
+			// in Arduino.h); on the 328D the first write erases that bootloader.
+			// See the note at the top of this file.
 			uint16_t change_size( uint8_t number_of_1KB_pages ) 
 			{ 
 				lgt_eeprom_init( number_of_1KB_pages ); 
@@ -268,9 +270,11 @@
 
 			int size( bool theoretical = false ) { return lgt_eeprom_size( theoretical ); }
 			
-			// Sizes above 1 KB use more flash below the E2PROM area (2 KB -> 4 KB, ...).
-			// With the serial bootloader at 0x7400 that overwrites the bootloader and the
-			// end of the sketch on the first write. See the note at the top of this file.
+			// Sizes above 1 KB use more flash below the E2PROM area (2 KB -> 4 KB, ...),
+			// which may hold the end of the sketch. On the 328P a size that would cover
+			// the serial bootloader gets the biggest one that does not (lgt_e2prom_max_kb()
+			// in Arduino.h); on the 328D the first write erases that bootloader.
+			// See the note at the top of this file.
 			uint16_t change_size( uint8_t number_of_1KB_pages ) 
 			{ 
 				lgt_eeprom_init( number_of_1KB_pages ); 
@@ -433,9 +437,11 @@ struct EEPROMClass
 		return t;
 	}
 
-	// Sizes above 1 KB use more flash below the E2PROM area (2 KB -> 4 KB, ...).
-	// With the serial bootloader at 0x7400 that overwrites the bootloader and the
-	// end of the sketch on the first write. See the note at the top of this file.
+	// Sizes above 1 KB use more flash below the E2PROM area (2 KB -> 4 KB, ...),
+	// which may hold the end of the sketch. On the 328P a size that would cover
+	// the serial bootloader gets the biggest one that does not (lgt_e2prom_max_kb()
+	// in Arduino.h); on the 328D the first write erases that bootloader.
+	// See the note at the top of this file.
 	uint16_t change_size( uint8_t number_of_1KB_pages ) 
 	{ 
 		lgt_eeprom_init( number_of_1KB_pages ); 

@@ -861,6 +861,32 @@ void sysClock(uint8_t mode);
 #else
 #error "E2PROM_KB must be 0, 1, 2, 4 or 8"
 #endif
+
+#if defined(__LGT8FX8P__)
+// The biggest E2PROM (0, 1, 2, 4 or 8 KB) that leaves the serial bootloader
+// alone. The E2PROM always takes the top of flash (2 KB of flash per KB), and
+// a bootloader (1 KB) that it covers is erased by the first E2PROM write.
+// The chip has no boot reset vector: it always starts at address 0, so every
+// serial bootloader puts a jump to itself there (the factory, Nulllab and this
+// core's bootloaders: "jmp 0x7400" or the like). Without one (a sketch
+// uploaded with a programmer) that jump goes to the sketch, and any size
+// fits. Bootloaders start on a 1 KB boundary, so the high byte of the jump's
+// word address is enough: 0x3A = 0x7400 (factory layout, 1 KB fits),
+// 0x3E = 0x7C00 (none fits). An rjmp (none known) reaches a bootloader only
+// backwards, around the end of flash: rjmp -n goes to word 0x4000 + 1 - n,
+// whose high byte is 0x30 plus bits 8-11 of (w0 + 1). A forward rjmp reaches
+// the first 4 KB only, so it means no bootloader.
+static inline uint8_t lgt_e2prom_max_kb(void)
+{
+	uint16_t w0 = pgm_read_word(0);
+	uint8_t h = 0;
+	if (w0 == 0x940C)				// jmp: word address in the next word
+		h = pgm_read_byte(3);
+	else if ((w0 & 0xF800) == 0xC800)		// rjmp backwards
+		h = 0x30 + (((w0 + 1) >> 8) & 0x0F);
+	return h > 0x3A ? 0 : h > 0x36 ? 1 : h > 0x2E ? 2 : h > 0x1E ? 4 : 8;
+}
+#endif
 #endif
 
 #ifndef nop
