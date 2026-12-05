@@ -6,7 +6,20 @@
 //   or (at your own risk) short reset to vcc.
 // https://github.com/dbuezas/lgt8fx/
 //
+// December 2026 David Buezas
+// - Ported from brother_yan's LGTISP v6.2-v6.4: GUID read (command 'z') and
+//   the unlock that erases only the first 1 KB of flash.
+// - Ported from SuperUserNameMan's fork: avrdude terminal mode (-t) commands
+//   "dump flash", "dump eeprom", "dump lock" (0x3e locked, 0x3f unlocked),
+//   and "write lock 0 0" (unlock a locked chip by erasing only its first 1 KB).
+// - E2PROM writes are refused (they never worked): avrdude 8 answers a write
+//   that does not read back with a chip erase.
+// - Entering programming mode no longer erases a locked chip. The whole chip
+//   is erased by avrdude's chip erase (-e, or its automatic erase before
+//   writing flash) or else before the first flash page is written, as before.
+//
 // author : brother_yan (https://github.com/brother-yan/LGTISP)
+// avrdude terminal support : SuperUserNameMan (https://github.com/SuperUserNameMan/LGTISP)
 //
 // LarduinoISP for LGT8FX8P series
 // Project fork from
@@ -58,14 +71,14 @@
 #include "swd_lgt8fx8p.h"
 
 // The serial port (USART0, 115200 baud, D0/D1) is driven here, not through
-// `Serial`. The first STK_PROG_PAGE erases the target chip (about 240 ms of
-// delays) after reading only the command byte. avrdude has already sent the
-// rest of the packet by then (length, memtype, a 128-byte page and CRC_EOP:
-// 132 bytes for an atmega328p), so the core's 64-byte RX buffer dropped half
-// the page. This ring buffer holds 255 bytes, and the core's HardwareSerial
-// (and its USART ISRs) is not linked in, so the default buffer size of normal
-// sketches does not matter. Do not use `Serial` in this sketch: its ISR would
-// clash with this one at link time.
+// `Serial`. If avrdude did not erase the chip before (avrdude -D), the first
+// STK_PROG_PAGE erases it (about 240 ms of delays) after reading only its
+// first 4 bytes. avrdude has already sent the rest of the packet by then (a
+// 128-byte page and CRC_EOP for an atmega328p), so the core's 64-byte RX
+// buffer dropped half the page. This ring buffer holds 255 bytes, and the
+// core's HardwareSerial (and its USART ISRs) is not linked in, so the default
+// buffer size of normal sketches does not matter. Do not use `Serial` in this
+// sketch: its ISR would clash with this one at link time.
 #define BAUDRATE 115200
 
 static volatile uint8_t rx_buf[256]; // indexed by uint8_t: wraps by itself
@@ -149,6 +162,7 @@ void setup()
 
 uint8_t error=0;
 uint8_t pmode=0;
+uint8_t chip_erased; // set once the whole chip was erased in this session
 
 // address for reading and writing, set by 'U' command
 int address;
@@ -322,11 +336,78 @@ void end_pmode()
 {
   SWD_exit();
   pmode = 0;
+  chip_erased = 0;
   
   digitalWrite(RESET, HIGH);
   pinMode(RESET, INPUT);
 }
 
+// Sends length bytes from byte address addr of the target's flash, or of
+// its E2PROM if eeprom is set, to the serial port.
+void send_bytes(uint16_t addr, uint16_t length, bool eeprom)
+{
+  SWD_EEE_CSEQ(0x00, 0x01);
+  uint16_t base = eeprom ? eeprom_base() : 0;
+  uint32_t data = 0;
+  for (uint16_t i = 0; i < length; ++i, ++addr)
+    {
+      // The lgt8fx8p reads its flash in 4-byte words.
+      uint16_t a = eeprom ? base + (addr & 0x3ff) : addr;
+      if (i == 0 || a % 4 == 0)
+        data = SWD_EEE_Read(a / 4);
+      uart_putc(((uint8_t *)&data)[a % 4]);
+    }
+  SWD_EEE_CSEQ(0x00, 0x01);
+}
+
+// Flash byte address of the newest copy of the E2PROM.
+// (SuperUserNameMan, https://github.com/SuperUserNameMan/LGTISP/issues/5)
+// The E2PROM is emulated at the end of the flash: each 1 KB page uses two
+// 1 KB flash pages. On every update the controller writes the new data to
+// the older copy and marks it newer. The last 2 bytes of each copy are its
+// flag and 0x55, so only 1022 bytes of each page hold data.
+// avrdude only knows the 1 KB E2PROM of an atmega328p, so this is the last
+// 1 KB page (of a larger E2PROM too: "dump flash" shows the others).
+// Must be called between SWD_EEE_CSEQ(0x00, 0x01) calls.
+uint16_t eeprom_base()
+{
+  uint16_t base = 0x8000 - 2048;
+  uint32_t w0 = SWD_EEE_Read((base + 1024 - 4) / 4);
+  uint32_t w1 = SWD_EEE_Read((base + 2048 - 4) / 4);
+  // A copy without 0x55 at its end counts as flag 0xf.
+  uint8_t f0 = ((uint8_t *)&w0)[3] == 0x55 ? ((uint8_t *)&w0)[2] & 0xf : 0xf;
+  uint8_t f1 = ((uint8_t *)&w1)[3] == 0x55 ? ((uint8_t *)&w1)[2] & 0xf : 0xf;
+  switch ((f0 << 4) | f1) {
+  case 0xf0: // the first copy is blank
+  case 0xf1: case 0xf2: case 0xf3: // should not happen (power loss?)
+  case 0x30: // 0 is newer than 3
+  case 0x23: // 3 is newer than 2
+  case 0x12: // 2 is newer than 1
+  case 0x01: // 1 is newer than 0
+  case 0x13: case 0x02: // should not happen
+    return base + 1024;
+  default: // equal flags and anything else: the first copy
+    return base;
+  }
+}
+
+// Replies to a universal command with one byte of flash or E2PROM.
+void reply_byte(uint16_t addr, bool eeprom)
+{
+  if (CRC_EOP == getch()) {
+    uart_putc(STK_INSYNC);
+    send_bytes(addr, 1, eeprom);
+    uart_putc(STK_OK);
+  }
+  else {
+    error++;
+    uart_putc(STK_NOSYNC);
+  }
+}
+
+// Universal commands are the SPI commands of an AVR (see the "Serial
+// Programming Instruction Set" of the atmega328p datasheet), which avrdude
+// sends for single bytes, e.g. in terminal mode.
 void universal() 
 {
   fill(4);
@@ -348,6 +429,38 @@ void universal()
     }
   } else if(buff[0] == 0xf0) {
     breply(0x00);
+  } else if(buff[0] == 0x20 || buff[0] == 0x28) { // read flash, low/high byte
+    reply_byte((((buff[1] << 8) | buff[2]) << 1) | (buff[0] == 0x28), false);
+  } else if(buff[0] == 0xa0) { // read E2PROM
+    reply_byte((buff[1] << 8) | buff[2], true);
+  } else if((buff[0] & 0xfc) == 0xc0) { // write E2PROM (byte, page load, page)
+    // Not supported: fail, see write_eeprom().
+    if (CRC_EOP == getch()) {
+      uart_putc(STK_INSYNC);
+      uart_putc(0x00);
+      uart_putc(STK_FAILED);
+    } else {
+      error++;
+      uart_putc(STK_NOSYNC);
+    }
+  } else if(buff[0] == 0x58 && buff[1] == 0x00) { // read lock bits
+    char swdid[4] = { 0x3f }; // unlocked if it was erased in this session
+    if (!chip_erased)
+      SWD_ReadSWDID(swdid);
+    breply(swdid[0]);
+  } else if(buff[0] == 0xac && buff[1] == 0xe0) { // write lock bits
+    // "write lock 0 0": unlock a locked chip, erasing only its first 1 KB.
+    // Other values (avrdude -Ulock:w:0x3f:m) do nothing.
+    if ((buff[3] & 0x3f) == 0) {
+      end_pmode();
+      start_pmode(SWD_CRACK);
+    }
+    breply(0xff);
+  } else if(buff[0] == 0xac && buff[1] == 0x80) { // chip erase (avrdude -e)
+    end_pmode();
+    start_pmode(SWD_CHIP_ERASE);
+    chip_erased = pmode;
+    breply(0xff);
   } else {
     breply(0xff);
   }
@@ -370,9 +483,8 @@ uint8_t write_flash_pages(int length)
 {
   int addr = address / 2;
   /*
-  lgt8fx8p的flash是按4字节编址的，而avr是按2字节编址的，avrdude传过来的是按2字节编址的address
-  avrisp()函数中也有证实：
-  case 'U': // set address (word)
+  The lgt8fx8p addresses its flash in 4-byte words, an AVR in 2-byte words;
+  avrdude sends 2-byte word addresses (see case 'U' in avrisp()).
   */
   
   SWD_EEE_CSEQ(0x00, addr);
@@ -392,40 +504,14 @@ uint8_t write_flash_pages(int length)
   return STK_OK;
 }
 
-#define EECHUNK (32)
+// Writing the E2PROM is not supported: the page is refused with STK_FAILED.
+// Accepting it without writing is not safe: avrdude 8 reads the page back,
+// and when it does not match, it erases the whole chip and writes it again.
 uint8_t write_eeprom(int length) 
 {
-  // address is a word address, get the byte address
-  int start = address * 2;
-  int remaining = length;
-  if (length > param.eepromsize) {
-    error++;
-    return STK_FAILED;
-  }
-  while (remaining > EECHUNK) {
-    write_eeprom_chunk(start, EECHUNK);
-    start += EECHUNK;
-    remaining -= EECHUNK;
-  }
-  write_eeprom_chunk(start, remaining);
-  return STK_OK;
-}
-
-// write (length) bytes, (start) is a byte address
-uint8_t write_eeprom_chunk(int start, int length) 
-{
-  // this writes byte-by-byte,
-  // page writing may be faster (4 bytes at a time)
   fill(length);
-  prog_lamp(LOW);
-  for (int x = 0; x < length; x++) {
-    int addr = start+x;
-    // do e2prom program here
-    // donothing for lgt8fx8d series
-    delay(45);
-  }
-  prog_lamp(HIGH); 
-  return STK_OK;
+  error++;
+  return STK_FAILED;
 }
 
 void program_page() 
@@ -445,6 +531,14 @@ void program_page()
   }
   // flash memory @address, (length) bytes
   if (memtype == 'F') {
+    if (!chip_erased)
+      {
+        // Erase (and unlock) the whole chip before the first page.
+        error = 0;
+        end_pmode();
+        start_pmode(SWD_CHIP_ERASE);
+        chip_erased = 1;
+      }
     write_flash(length);
     return;
   }
@@ -466,41 +560,15 @@ void program_page()
 
 char flash_read_page(int length)
 {
-  int addr = address / 2;
-  /*
-  lgt8fx8p的flash是按4字节编址的，而avr是按2字节编址的，avrdude传过来的是按2字节编址的address
-  avrisp()函数中也有证实：
-  case 'U': // set address (word)
-  */
-  
-  SWD_EEE_CSEQ(0x00, 0x01);
-  
-  uint32_t data;
-  for (int i = 0; i < length; ++i)
-    {
-      if (i % 4 == 0)
-        {
-          data = SWD_EEE_Read(addr);
-          ++addr;
-        }
-      uart_putc(((uint8_t *)&data)[i % 4]);
-    }
-  
-  SWD_EEE_CSEQ(0x00, 0x01);
-  
+  // address is a word address, get the byte address
+  send_bytes(address * 2, length, false);
   return STK_OK;
 }
 
 char eeprom_read_page(uint16_t length) 
 {
-  // address again we have a word address
-  uint16_t start = address * 2;
-  for (int x = 0; x < length; x++) {
-    uint16_t addr = start + x;
-    // do ep2rom read here
-    // but donothing for lgt8fx8d series (by now...)
-    uart_putc(0xff);
-  }
+  // avrdude sends E2PROM byte addresses to an stk500v1 programmer
+  send_bytes(address, length, true);
   return STK_OK;
 }
 
@@ -548,7 +616,6 @@ void read_signature()
 
 ////////////////////////////////////
 ////////////////////////////////////
-volatile uint8_t chip_erased;
 void avrisp()
 { 
   uint8_t data, low, high;
@@ -563,6 +630,28 @@ void avrisp()
       uart_putc(STK_INSYNC);
       uart_puts("AVR ISP");
       uart_putc(STK_OK);
+    } else {
+      error++;
+      uart_putc(STK_NOSYNC);
+    }
+    break;
+  case 'z': // 0x7a, not in the STK500 protocol: read the target's GUID (brother_yan)
+    if (getch() == CRC_EOP) {
+      uint8_t was_pmode = pmode;
+      if (!pmode)
+        start_pmode(SWD_CONNECT); // erases nothing
+      char guid[4];
+      SWD_ReadGUID(guid);
+      uart_putc(STK_INSYNC);
+      if (pmode) {
+        for (uint8_t i = 0; i < 4; i++)
+          uart_putc(guid[i]);
+        uart_putc(STK_OK);
+      } else {
+        uart_putc(STK_FAILED);
+      }
+      if (!was_pmode)
+        end_pmode();
     } else {
       error++;
       uart_putc(STK_NOSYNC);
@@ -585,7 +674,7 @@ void avrisp()
     if (pmode) {
       pulse(LED_ERR, 3);
     } else {
-      start_pmode(0);
+      start_pmode(SWD_CONNECT);
       chip_erased = 0;
     }
     if (pmode)
@@ -617,13 +706,6 @@ void avrisp()
     empty_reply();
     break;
   case 0x64: //STK_PROG_PAGE
-    if (!chip_erased)
-      {
-        error = 0;
-        end_pmode();
-        start_pmode(1);
-        chip_erased = 1;
-      }
     program_page();
     break;
   case 0x74: //STK_READ_PAGE 't'
