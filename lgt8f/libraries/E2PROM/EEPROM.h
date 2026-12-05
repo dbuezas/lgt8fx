@@ -214,7 +214,11 @@
 		class EEPROMClass
 		{
 		  public:
+#if !defined(__LGT8FX8P__)
+			// The 328D core sets ECCR in main(), after the global constructors.
 			EEPROMClass() { lgt_eeprom_init(); };
+#endif
+			// (The 328P core sets the size (E2PROM_KB) before any global constructor.)
 
 			uint8_t read( uint16_t address, bool real_address_mode = false ) { return lgt_eeprom_read_byte( address, real_address_mode ); }
 			void   write( uint16_t address, uint8_t value, bool real_address_mode = false ) { lgt_eeprom_write_byte( address, value, real_address_mode ); }
@@ -243,7 +247,11 @@
 		class EEPROMClass
 		{
 		  public:
+#if !defined(__LGT8FX8P__)
+			// The 328D core sets ECCR in main(), after the global constructors.
 			EEPROMClass() { lgt_eeprom_init(); };
+#endif
+			// (The 328P core sets the size (E2PROM_KB) before any global constructor.)
 
 			uint8_t read( uint16_t address ) { return lgt_eeprom_read_byte( address ); }
 			void   write( uint16_t address, uint8_t value ) { lgt_eeprom_write_byte( address, value ); }
@@ -389,7 +397,13 @@ struct EEPtr
 
 struct EEPROMClass
 {
+#if !defined(__LGT8FX8P__)
+	// The 328D core sets ECCR in main(), after the global constructors.
 	EEPROMClass() { lgt_eeprom_init(); }	// E2PROM_KB: the "E2PROM size" menu
+#endif
+	// The 328P core sets the size (E2PROM_KB, the "E2PROM size" menu) before any
+	// global constructor, so no constructor there: each file that includes this
+	// header has its own (static) EEPROM object, and the constructor ran once per file.
 	
 	//Basic user access methods.
 	EERef operator[]( const int idx )    { return idx; }
