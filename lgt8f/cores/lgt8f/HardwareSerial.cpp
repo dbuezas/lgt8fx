@@ -91,7 +91,9 @@ void HardwareSerial::_tx_udr_empty_irq(void)
   // If interrupts are enabled, there must be more data in the output
   // buffer. Send the next byte
   unsigned char c = _tx_buffer[_tx_buffer_tail];
-  _tx_buffer_tail = (_tx_buffer_tail + 1) % SERIAL_TX_BUFFER_SIZE;
+  tx_buffer_index_t t = _tx_buffer_tail + 1;
+  if (t == (tx_buffer_index_t)SERIAL_TX_BUFFER_SIZE) t = 0;
+  _tx_buffer_tail = t;
 
   *_udr = c;
 
@@ -165,7 +167,10 @@ void HardwareSerial::end()
 
 int HardwareSerial::available(void)
 {
-  return ((unsigned int)(SERIAL_RX_BUFFER_SIZE + _rx_buffer_head - _rx_buffer_tail)) % SERIAL_RX_BUFFER_SIZE;
+  // A compare instead of %: the buffer size may not be a power of 2 (250)
+  int n = (int)_rx_buffer_head - (int)_rx_buffer_tail;
+  if (n < 0) n += SERIAL_RX_BUFFER_SIZE;
+  return n;
 }
 
 int HardwareSerial::peek(void)
@@ -184,7 +189,9 @@ int HardwareSerial::read(void)
     return -1;
   } else {
     unsigned char c = _rx_buffer[_rx_buffer_tail];
-    _rx_buffer_tail = (rx_buffer_index_t)(_rx_buffer_tail + 1) % SERIAL_RX_BUFFER_SIZE;
+    rx_buffer_index_t t = _rx_buffer_tail + 1;
+    if (t == (rx_buffer_index_t)SERIAL_RX_BUFFER_SIZE) t = 0;
+    _rx_buffer_tail = t;
     return c;
   }
 }
@@ -248,7 +255,8 @@ size_t HardwareSerial::write(uint8_t c)
     }
     return 1;
   }
-  tx_buffer_index_t i = (_tx_buffer_head + 1) % SERIAL_TX_BUFFER_SIZE;
+  tx_buffer_index_t i = _tx_buffer_head + 1;
+  if (i == (tx_buffer_index_t)SERIAL_TX_BUFFER_SIZE) i = 0;
 	
   // If the output buffer is full, there's nothing for it other than to 
   // wait for the interrupt handler to empty it a bit
