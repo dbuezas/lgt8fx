@@ -1,7 +1,6 @@
 // 20 July 2020 David Buezas
-// - Bundled and added menu utility
-// * When uploading to the programmer,
-//   select in the menu: Tools/Serial buffers/250 (to burn ISP))
+// - Bundled
+// * Upload it like any other sketch (default menus).
 // * Before using the ISP to program another board, 
 //   connect (in the ISP board) the reset pin to gnd via a capacitor,
 //   or (at your own risk) short reset to vcc.
@@ -58,9 +57,59 @@
 // LarduinoISP for LGTF8FX8P Series
 #include "swd_lgt8fx8p.h"
 
-#if SERIAL_RX_BUFFER_SIZE < 250 // 64 bytes的RX缓冲不够大
-#error : Please change the macro SERIAL_RX_BUFFER_SIZE to 250 (In the menu: Tools/Serial buffers/250 (to burn ISP))
-#endif
+// The serial port (USART0, 115200 baud, D0/D1) is driven here, not through
+// `Serial`. The first STK_PROG_PAGE erases the target chip (about 240 ms of
+// delays) after reading only the command byte. avrdude has already sent the
+// rest of the packet by then (length, memtype, a 128-byte page and CRC_EOP:
+// 132 bytes for an atmega328p), so the core's 64-byte RX buffer dropped half
+// the page. This ring buffer holds 255 bytes, and the core's HardwareSerial
+// (and its USART ISRs) is not linked in, so the default buffer size of normal
+// sketches does not matter. Do not use `Serial` in this sketch: its ISR would
+// clash with this one at link time.
+#define BAUDRATE 115200
+
+static volatile uint8_t rx_buf[256]; // indexed by uint8_t: wraps by itself
+static volatile uint8_t rx_head;     // written only by the ISR
+static volatile uint8_t rx_tail;     // written only by getch()
+
+ISR(USART_RX_vect)
+{
+  uint8_t status = UCSR0A;
+  uint8_t c = UDR0;
+  if (status & _BV(UPE0)) return; // parity error: drop it, like HardwareSerial
+  uint8_t next = rx_head + 1;
+  if (next != rx_tail) { // full: drop the byte, like HardwareSerial
+    rx_buf[rx_head] = c;
+    rx_head = next;
+  }
+}
+
+static void uart_begin()
+{
+  // Same settings as Serial.begin(BAUDRATE): U2X, 8N1.
+  uint16_t ubrr = (F_CPU / 4 / BAUDRATE - 1) / 2;
+  UCSR0A = _BV(U2X0);
+  UBRR0H = ubrr >> 8;
+  UBRR0L = ubrr;
+  UCSR0C = _BV(UCSZ01) | _BV(UCSZ00);
+  UCSR0B = _BV(RXEN0) | _BV(TXEN0) | _BV(RXCIE0);
+}
+
+static bool uart_available()
+{
+  return rx_head != rx_tail;
+}
+
+static void uart_putc(uint8_t c)
+{
+  while (!(UCSR0A & _BV(UDRE0)));
+  UDR0 = c;
+}
+
+static void uart_puts(const char *s)
+{
+  while (*s) uart_putc(*s++);
+}
 
 #define RESET	10
 #define LED_HB    9
@@ -85,13 +134,16 @@ void pulse(int pin, int times);
 void setup() 
 {
   SWD_init();
-  Serial.begin(115200);
-  
-  //pinMode(LED_PMODE, OUTPUT);
+  uart_begin();
+
+  // pulse() and prog_lamp() drive these pins; without pinMode a
+  // digitalWrite() only toggled the input pull-up.
+  pinMode(LED_PMODE, OUTPUT);
+  pinMode(LED_ERR, OUTPUT);
+  pinMode(LED_HB, OUTPUT);
+
   //pulse(LED_PMODE, 2);
-  //pinMode(LED_ERR, OUTPUT);
   //pulse(LED_ERR, 2);
-  //pinMode(LED_HB, OUTPUT);
   //pulse(LED_HB, 2);
 }
 
@@ -144,13 +196,15 @@ void loop(void)
 */
   // light the heartbeat LED
   //heartbeat();
-  if (Serial.available()) 
+  if (uart_available())
     avrisp();
 }
 
 uint8_t getch() {
-  while(!Serial.available());
-  return Serial.read();
+  while (!uart_available());
+  uint8_t c = rx_buf[rx_tail];
+  rx_tail = rx_tail + 1;
+  return c;
 }
 
 void fill(int n) 
@@ -181,25 +235,25 @@ void prog_lamp(int state)
 void empty_reply() 
 {
   if (CRC_EOP == getch()) {
-    Serial.print((char)STK_INSYNC);
-    Serial.print((char)STK_OK);
+    uart_putc(STK_INSYNC);
+    uart_putc(STK_OK);
   } 
   else {
     error++;
-    Serial.print((char)STK_NOSYNC);
+    uart_putc(STK_NOSYNC);
   }
 }
 
 void breply(uint8_t b) 
 {
   if (CRC_EOP == getch()) {
-    Serial.print((char)STK_INSYNC);
-    Serial.print((char)b);
-    Serial.print((char)STK_OK);
+    uart_putc(STK_INSYNC);
+    uart_putc(b);
+    uart_putc(STK_OK);
   } 
   else {
     error++;
-    Serial.print((char)STK_NOSYNC);
+    uart_putc(STK_NOSYNC);
   }
 }
 
@@ -303,12 +357,12 @@ void write_flash(int length)
 {
   fill(length);
   if (CRC_EOP == getch()) {
-    Serial.print((char) STK_INSYNC);
-    Serial.print((char) write_flash_pages(length));
+    uart_putc(STK_INSYNC);
+    uart_putc(write_flash_pages(length));
   } 
   else {
     error++;
-    Serial.print((char) STK_NOSYNC);
+    uart_putc(STK_NOSYNC);
   }
 }
 
@@ -383,6 +437,12 @@ void program_page()
   length += getch();
 
   char memtype = getch();
+  if (length > sizeof(buff)) {
+    // Would overflow buff[]: refuse it, as ArduinoISP does. avrdude stops.
+    error++;
+    uart_putc(STK_FAILED);
+    return;
+  }
   // flash memory @address, (length) bytes
   if (memtype == 'F') {
     write_flash(length);
@@ -391,16 +451,16 @@ void program_page()
   if (memtype == 'E') {
     result = (char)write_eeprom(length);
     if (CRC_EOP == getch()) {
-      Serial.print((char) STK_INSYNC);
-      Serial.print(result);
+      uart_putc(STK_INSYNC);
+      uart_putc(result);
     } 
     else {
       error++;
-      Serial.print((char) STK_NOSYNC);
+      uart_putc(STK_NOSYNC);
     }
     return;
   }
-  Serial.print((char)STK_FAILED);
+  uart_putc(STK_FAILED);
   return;
 }
 
@@ -423,7 +483,7 @@ char flash_read_page(int length)
           data = SWD_EEE_Read(addr);
           ++addr;
         }
-      Serial.print((char)((uint8_t *)&data)[i % 4]);
+      uart_putc(((uint8_t *)&data)[i % 4]);
     }
   
   SWD_EEE_CSEQ(0x00, 0x01);
@@ -439,7 +499,7 @@ char eeprom_read_page(uint16_t length)
     uint16_t addr = start + x;
     // do ep2rom read here
     // but donothing for lgt8fx8d series (by now...)
-    Serial.print((char) 0xff);
+    uart_putc(0xff);
   }
   return STK_OK;
 }
@@ -453,14 +513,14 @@ void read_page()
   char memtype = getch();
   if (CRC_EOP != getch()) {
     error++;
-    Serial.print((char) STK_NOSYNC);
+    uart_putc(STK_NOSYNC);
     return;
   }
-  Serial.print((char) STK_INSYNC);
+  uart_putc(STK_INSYNC);
 
   if (memtype == 'F') result = flash_read_page(length);
   if (memtype == 'E') result = eeprom_read_page(length);
-  Serial.print(result);
+  uart_putc(result);
   return;
 }
 
@@ -468,15 +528,18 @@ void read_signature()
 {
   if (CRC_EOP != getch()) {
     error++;
-    Serial.print((char) STK_NOSYNC);
+    uart_putc(STK_NOSYNC);
     return;
   }
   
-  Serial.print((char) STK_INSYNC);
-  Serial.print((char) 0x1e);
-  Serial.print((char) 0x95);
-  Serial.print((char) 0x0a);
-  Serial.print((char) STK_OK);
+  // Same bytes as the 'V' (universal) reply above: 1E 95 0F, the ATmega328P
+  // signature that avrdude checks for -patmega328p (and for -plgt8f328p).
+  // avrdude's stk500v1 reads it with 'V'; 'u' is used by -carduino.
+  uart_putc(STK_INSYNC);
+  uart_putc(0x1e);
+  uart_putc(0x95);
+  uart_putc(0x0f);
+  uart_putc(STK_OK);
 }
 
 //////////////////////////////////////////
@@ -486,7 +549,7 @@ void read_signature()
 ////////////////////////////////////
 ////////////////////////////////////
 volatile uint8_t chip_erased;
-int avrisp() 
+void avrisp()
 { 
   uint8_t data, low, high;
   uint8_t ch = getch();
@@ -497,12 +560,12 @@ int avrisp()
     break;
   case '1':
     if (getch() == CRC_EOP) {
-      Serial.print((char) STK_INSYNC);
-      Serial.print("AVR ISP");
-      Serial.print((char) STK_OK);
+      uart_putc(STK_INSYNC);
+      uart_puts("AVR ISP");
+      uart_putc(STK_OK);
     } else {
       error++;
-      Serial.print((char) STK_NOSYNC);
+      uart_putc(STK_NOSYNC);
     }
     break;
   case 'A':
@@ -530,12 +593,12 @@ int avrisp()
     else
       {
         if (CRC_EOP == getch()) {
-          Serial.print((char)STK_INSYNC);
-          Serial.print((char)STK_FAILED);
+          uart_putc(STK_INSYNC);
+          uart_putc(STK_FAILED);
         } 
         else {
           error++;
-          Serial.print((char)STK_NOSYNC);
+          uart_putc(STK_NOSYNC);
         }
       }
     break;
@@ -581,15 +644,15 @@ int avrisp()
     // this is how we can get back in sync
   case CRC_EOP:
     error++;
-    Serial.print((char) STK_NOSYNC);
+    uart_putc(STK_NOSYNC);
     break;
 
     // anything else we will return STK_UNKNOWN
   default:
     error++;
     if (CRC_EOP == getch()) 
-      Serial.print((char)STK_UNKNOWN);
+      uart_putc(STK_UNKNOWN);
     else
-      Serial.print((char)STK_NOSYNC);
+      uart_putc(STK_NOSYNC);
   }
 }

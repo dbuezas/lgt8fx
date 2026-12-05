@@ -13,10 +13,8 @@ Use the sketch that comes with this core: `File`/`Examples`/`LarduinoISP`/`Lardu
 
 You need a second LGT8F328P board.
 
-1. Select that board, then `Tools`/`Serial buffers`/`250 (to burn ISP)`.
-2. Open `File`/`Examples`/`LarduinoISP`/`LarduinoISP` and upload it.
-3. Set `Tools`/`Serial buffers` back to `64 (normal)`.
-4. Put a capacitor (about 10 µF; minus side to `GND`) between `RESET` and `GND` of the programmer board. Without it, the IDE resets the programmer when it opens the port, and its bootloader gets the data meant for the target. Remove the capacitor when you want to upload a new sketch to the programmer board itself.
+1. Open `File`/`Examples`/`LarduinoISP`/`LarduinoISP` and upload it to that board like any other sketch. The default menu settings are fine: the sketch drives the serial port itself, with its own receive buffer (255 bytes). (Older versions needed a 250-byte `Serial buffers` setting.)
+2. Put a capacitor (about 10 µF; minus side to `GND`) between `RESET` and `GND` of the programmer board. Without it, the IDE resets the programmer when it opens the port, and its bootloader gets the data meant for the target. Remove the capacitor when you want to upload a new sketch to the programmer board itself.
 
 ## Wiring
 
