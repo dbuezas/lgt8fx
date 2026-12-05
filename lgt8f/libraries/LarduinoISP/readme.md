@@ -46,6 +46,17 @@ The target now takes sketches over serial again.
 
 This erases the bootloader: serial uploads stop working on that board until you burn the bootloader again.
 
+## Every write erases the whole chip
+Before the first write, the programmer erases the whole chip over SWD (when avrdude asks for a chip erase, which it does by default before writing flash, or else before the first flash page). So every write through the programmer first erases the whole flash: the bootloader, the old sketch and the E2PROM data (the E2PROM is emulated in flash). Connecting to the target, or only reading from it, erases nothing.
+
+## Read a target with the avrdude terminal
+`avrdude -patmega328p -cstk500v1 -P<port> -b115200 -t` opens avrdude's terminal (commands from [SuperUserNameMan's fork](https://github.com/SuperUserNameMan/LGTISP)):
+- `dump lock`: `0x3e` means the flash is locked (read protected), `0x3f` unlocked. A chip locks itself when it is powered off after it was programmed through SWD.
+- `dump flash 0 512`, `dump eeprom 0 1024`: only show real data when the chip is unlocked. `dump eeprom` shows the newest copy of the last 1 KB of the emulated E2PROM; for a larger E2PROM, find the other pages with `dump flash` (each 1 KB page has two copies at the end of the flash).
+- `write lock 0 0`: unlocks a locked chip by erasing only the first 1 KB of its flash (found by brother_yan); the rest of the flash and the E2PROM stay readable. The target then needs a new bootloader or sketch. avrdude then reports a write error, because the lock byte reads back as `0x3f`, not `0`: this is expected, and running it again is harmless.
+
+The programmer cannot write the E2PROM: `write eeprom` in the terminal and `-U eeprom:w` fail on purpose.
+
 ## Recover a board that does not answer
 Sometimes neither a serial upload nor the programmer reaches the target, for example when the sketch puts it into deep sleep (DPS2) right after start-up, or when it turns off SWD (the datasheet says to hold RESET low at power-on in that case). The datasheet says a wake from DPS2 is the same as a power-on, and on my board the bootloader then skipped its wait, so the reset button did not help.
 
@@ -69,5 +80,5 @@ Their menu names can be older than the ones above.
 ## Credits
 
 - The ISP code is by brother_yan: [brother-yan/LGTISP](https://github.com/brother-yan/LGTISP), based on ArduinoISP by Randall Bohn.
-- [SuperUserNameMan/LGTISP](https://github.com/SuperUserNameMan/LGTISP) is a fork with extra avrdude terminal commands (reading the flash and the E2PROM back).
+- The avrdude terminal commands come from [SuperUserNameMan/LGTISP](https://github.com/SuperUserNameMan/LGTISP), a fork of brother_yan's code.
 - Older projects: [LGTMCU/LarduinoISP](https://github.com/LGTMCU/LarduinoISP), [nicechao/ISP4LGT8F328P](https://github.com/nicechao/ISP4LGT8F328P).

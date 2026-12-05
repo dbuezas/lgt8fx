@@ -11,7 +11,7 @@ void SWD_init()
 
 void SWD_exit()
 {
-  /* 禁止：reset后halt CPU，并lock flash */
+  /* do not halt the CPU after reset, and lock the flash */
   SWD_WriteByte(1, 0xb1, 0);
   SWD_WriteByte(0, 0x0d, 1);
   SWD_Idle(2);
@@ -130,6 +130,19 @@ void SWD_ReadSWDID(char *pdata)
   SWD_Idle(4);
 }
 
+// Reads the chip's 4-byte GUID (brother_yan, LGTISP v6.2).
+void SWD_ReadGUID(char *guid)
+{
+  SWD_Idle(10);
+  SWD_WriteByte(1, 0xa8, 1);
+  SWD_Idle(4);
+  guid[0] = SWD_ReadByte(1, 0);
+  guid[1] = SWD_ReadByte(0, 0);
+  guid[2] = SWD_ReadByte(0, 0);
+  guid[3] = SWD_ReadByte(0, 1);
+  SWD_Idle(4);
+}
+
 void SWD_SWDEN()
 {
   SWD_WriteByte(1, 0xd0, 0);
@@ -206,10 +219,27 @@ uint8_t SWD_EEE_GetBusy()
 void SWD_ChipErase()
 {
   /* reset flash to 0xff */
-  // 我猜是操作FLASH访问控制寄存器 - EECR
+  // My guess: this drives the flash access control register EECR
   SWD_EEE_CSEQ(0x00, 1);
   SWD_EEE_CSEQ(0x98, 1);
   SWD_EEE_CSEQ(0x9a, 1);
+  delay(200);
+  SWD_EEE_CSEQ(0x8a, 1);
+  delay(20);
+  SWD_EEE_CSEQ(0x88, 1);
+  SWD_EEE_CSEQ(0x00, 1);
+}
+
+// Unlocks the read protection by erasing only the first 1 KB page of flash;
+// the rest of the flash (with the emulated E2PROM) stays readable.
+// Found by brother_yan (LGTISP v6.3).
+void crack()
+{
+  SWD_EEE_CSEQ(0x00, 1);
+  SWD_EEE_CSEQ(0x98, 1);
+  SWD_EEE_CSEQ(0x92, 1); // erases the first page of flash (1024 bytes)
+  delay(200);
+  SWD_EEE_CSEQ(0x9e, 1); // unlock
   delay(200);
   SWD_EEE_CSEQ(0x8a, 1);
   delay(20);
@@ -242,28 +272,37 @@ void SWD_EEE_Write(uint32_t data, uint16_t addr)
   SWD_EEE_CSEQ(0x86, addr);
 }
 
+// chip_erase: SWD_CONNECT, SWD_CHIP_ERASE or SWD_CRACK (see the header).
 uint8_t SWD_UnLock(uint8_t chip_erase)
 {
   char swdid[4];
   
-  SWD_ReadSWDID(swdid); // {0x3e, 0xa2, 0x50, 0xe9}表示这是第一次进行SWD操作，{0x3f, 0xa2, 0x50, 0xe9}表示之前进行过SWD解锁操作
+  // {0x3e, 0xa2, 0x50, 0xe9}: locked, the first SWD session since power-on;
+  // {0x3f, 0xa2, 0x50, 0xe9}: already unlocked by an earlier SWD session
+  SWD_ReadSWDID(swdid);
   SWD_SWDEN();
   
   if (! (swdid[0] == 0x3e || swdid[0] == 0x3f)) // invalid device
     return 0;
   
-  if (swdid[0] == 0x3f && !chip_erase) // 已经解锁，且不全片擦除
+  if (chip_erase == SWD_CONNECT) // nothing is erased: a locked chip stays locked
     return 1;
   
-  if (swdid[0] == 0x3e) // 第一次解锁
+  if (swdid[0] == 0x3f && chip_erase == SWD_CRACK) // already unlocked
+    return 1;
+  
+  if (swdid[0] == 0x3e) // first unlock
     SWD_UnLock0();
   
-  SWD_ChipErase();
+  if (chip_erase == SWD_CHIP_ERASE)
+    SWD_ChipErase();
+  else
+    crack();
   
-  if (swdid[0] == 0x3e) // 第一次解锁
+  if (swdid[0] == 0x3e) // first unlock
     {
       SWD_UnLock1();
-      // 此时swdid[0] == 0x3f
+      // now swdid[0] == 0x3f
       
       SWD_WriteByte(1, 0xb1, 0);
       SWD_WriteByte(0, 0x3d, 0);
@@ -290,7 +329,7 @@ uint8_t SWD_UnLock(uint8_t chip_erase)
   flag[1] = SWD_ReadByte(0, 1);
   SWD_Idle(4);
   
-  if (flag[1] == 0x20) // 0x60没有这段命令
+  if (flag[1] == 0x20) // 0x60 does not get this command
     {
       SWD_WriteByte(1, 0xb1, 0);
       SWD_WriteByte(0, 0x3d, 0);
@@ -300,7 +339,7 @@ uint8_t SWD_UnLock(uint8_t chip_erase)
       SWD_WriteByte(0, 0x0f, 1);
       SWD_Idle(40);
     }
-  else if (flag[1] == 0x60) // 不接reset引脚会返回这个
+  else if (flag[1] == 0x60) // returned when the reset pin is not connected
     {
     }
   else
