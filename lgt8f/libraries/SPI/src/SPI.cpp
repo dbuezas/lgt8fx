@@ -81,8 +81,42 @@ void SPIClass::end() {
 }
 
 #if defined(__LGT8FX8P__)
+  // Sends count bytes from w and stores the bytes read in r (r may be w).
+  // Two bytes are kept in flight: while one shifts out, the next waits in
+  // the write FIFO, so SCK runs without gaps. r never passes w.
+  static void lgt_spi_xfer(const uint8_t *w, uint8_t *r, size_t count) {
+    // Start with empty FIFOs: a byte left in the read FIFO (e.g. from SPDR
+    // written directly) would be taken as this transfer's first byte.
+    SPFR = _BV(RDEMPT) | _BV(WREMPT);
+    const uint8_t *wend = w + count;
+    uint8_t *rend = r + count;
+    SPDR = *w++;
+    if (w != wend) {
+      SPDR = *w++;
+      while (w != wend) {
+        while (SPFR & _BV(RDEMPT));
+        uint8_t in = SPDR;
+        SPDR = *w++;
+        *r++ = in;
+      }
+    }
+    do {  // the last one or two bytes
+      while (SPFR & _BV(RDEMPT));
+      *r++ = SPDR;
+    } while (r != rend);
+  }
+
+  void SPIClass::transfer(void *buf, size_t count) {
+    if (count == 0) return;
+    lgt_spi_xfer((uint8_t *)buf, (uint8_t *)buf, count);
+  }
+
   void SPIClass::transfer(void * buf, void * retbuf, size_t count) {
     if (count == 0) return;
+    if (buf && retbuf) {
+      lgt_spi_xfer((uint8_t *)buf, (uint8_t *)retbuf, count);
+      return;
+    }
     // Start with empty FIFOs: a byte left in the read FIFO (e.g. from SPDR
     // written directly) would be taken as this transfer's first byte.
     SPFR = _BV(RDEMPT) | _BV(WREMPT);
@@ -116,9 +150,7 @@ void SPIClass::end() {
         }
       }
     else  {
-    // this last part does write+read at the same time
-    // doing so, we are too slow to get a constant SCK/clock at high SPI speed
-    // this combination will run much slower - but usually some does only read OR write
+    // no buffers: send zeros, discard what is read
       while(count>0||writecount>0) {
         if (writecount>0 && (!(SPFR & _BV(WRFULL)))) {
           SPDR = p ? *p++ : 0;
