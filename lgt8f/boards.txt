@@ -26,6 +26,12 @@ menu.e2prom=E2PROM size
 328.bootloader.extended_fuses=0xff
 328.bootloader.unlock_bits=0x3f
 328.bootloader.lock_bits=0x3f
+# The IDE's *.with_bootloader.hex would hold only the bootloader (both files
+# have code at byte 0). Point its merge at a file that does not exist, so it
+# is not made (a verbose build says the file is missing); "Burn Bootloader"
+# uses bootloader.file. To make a correct one,
+# see bootloaders/merge_with_bootloader.py.
+328.bootloader.noblink=none
 328.build.core=lgt8f
 328.build.mcu=atmega328p
 328.build.board=AVR_LARDU_328E
