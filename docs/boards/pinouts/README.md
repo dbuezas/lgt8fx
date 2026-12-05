@@ -12,7 +12,7 @@ same way: long headers vertical, digital pins on the left, USB at the bottom
   cutout in docs/boards/photos/ (macOS). The perspective is fitted through solder
   holes measured in the photo, so the hole rows come out straight and on the
   2.54 mm grid; the outline is drawn as polygons in board mm (or found by Vision).
-  The readme uses these cutouts too. The head of `warp.swift` explains every field.
+  The head of `warp.swift` explains every field.
 - `pinfuncs.js`: the functions of every port pin of the LGT8F328P (QFP48 and QFP32)
   and LGT8F328D, and the Arduino pin numbers of the variants.
 - `boards.js`: one entry per board: cutout photo, scale and position, pin positions
