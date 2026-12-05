@@ -12,6 +12,11 @@ void setup() {
     other = millis() * 3;     // any code runs here meanwhile
     uint32_t q = lgt_div_result();
     Serial.print(n); Serial.print(F(" / ")); Serial.print(d); Serial.print(F(" = ")); Serial.println(q);
+    uint16_t rem;
+    lgt_divmod_start(n, d);   // the same with the remainder
+    other = millis() * 5;
+    q = lgt_divmod_result(&rem);
+    Serial.print(F("remainder ")); Serial.println(rem);
   }
 }
 

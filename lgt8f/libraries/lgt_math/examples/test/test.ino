@@ -24,6 +24,9 @@ void checkDiv(uint32_t n, uint16_t d) {
     lgt_div_start(n, d);
     q = lgt_div_result();  // at once: must wait for the divider
     if (q != n / d) fail(F("div_start"), n, d, q, n / d);
+    lgt_divmod_start(n, d);
+    q = lgt_divmod_result(&r);
+    if (q != n / d || r != n % d) fail(F("divmod_start"), n, d, q, n / d);
   }
 }
 
