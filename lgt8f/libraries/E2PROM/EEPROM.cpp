@@ -4,6 +4,12 @@
 #if defined( __LGT8FX8P__ )
 void lgt_eeprom_init( uint8_t number_of_1KB_pages )
 {
+	// Never cover the serial bootloader (see lgt_e2prom_max_kb() in Arduino.h):
+	// a bigger size than fits above it gets the biggest one that does.
+	uint8_t kb = number_of_1KB_pages;
+	if ( kb != 0 && kb != 2 && kb != 4 && kb != 8 ) kb = 1;	// as the switch below
+	uint8_t max_kb = lgt_e2prom_max_kb();
+	if ( kb > max_kb ) number_of_1KB_pages = max_kb;
 	switch( number_of_1KB_pages )
 	{
 		case 0: // disable EEPROM emulation (0x0C: the reset value, as the core writes)

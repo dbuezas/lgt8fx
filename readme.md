@@ -138,11 +138,16 @@ start-up, and it is the default of the E2PROM library's `lgt_eeprom_init()`.
 | 4 KB | 0x6000-0x7FFF | 24576 | programmer only |
 | 8 KB | 0x4000-0x7FFF | 16384 | programmer only |
 
-The serial bootloader sits at 0x7400-0x77FF. With 2 KB or more, the E2PROM covers it and erases it
-as soon as the sketch writes to the E2PROM, so serial uploads stop working: upload with a programmer
-(Sketch > Upload Using Programmer, e.g. the ISP sketch), and burn the bootloader again to go back to
-serial uploads. With "Off" the bootloader still takes its place, so the limit stays 29696 for serial
-uploads.
+The serial bootloader sits at 0x7400-0x77FF, where a 2 KB or bigger E2PROM would be. So 2, 4 and
+8 KB are for uploads with a programmer (Sketch > Upload Using Programmer, e.g. the ISP sketch), which
+erase the bootloader. With "Off" the bootloader still takes its place, so the limit stays 29696 for
+serial uploads.
+
+The core never lets the E2PROM cover a serial bootloader: at start-up, if the chosen size would, it
+uses the biggest size that fits above it (`lgt_e2prom_max_kb()`), and so does
+`EEPROM.change_size()`. For example, a 2 KB sketch uploaded over serial to a board with the factory
+layout gets 1 KB (`EEPROM.length()` tells), and the board keeps taking serial uploads. Without a
+bootloader (uploaded with a programmer) every size works as chosen.
 
 On the 328P, the "bootloader at ..." options move the serial bootloader just below the E2PROM, so
 serial uploads keep working with any size. Burn the bootloader once (Tools > Burn Bootloader, with a
@@ -155,13 +160,14 @@ programmer such as the ISP sketch) after picking one of them:
 | 4 KB | 0x5C00 | 23552 | `optiboot_lgt8f328p_e4.hex` |
 | 8 KB | 0x3C00 | 15360 | `optiboot_lgt8f328p_e8.hex` |
 
-Keep the same option for every upload to that board: a sketch built for another size can erase the
-moved bootloader (with 1 KB, for example, the E2PROM covers 0x7C00). Factory boards come with the
+Keep the same option for every upload to that board. A sketch built for another size does not
+erase the bootloader (see above), but it gets a smaller E2PROM, or none (with the bootloader at
+0x7C00). Factory boards come with the
 1 KB layout (bootloader at 0x7400). These options are for the 328P only: on the 328D and the SSOP20,
 Burn Bootloader fails because there is no such file.
 
 Calling `lgt_eeprom_init()` with more than the menu's size uses flash that the build did not reserve
-(it may hold the sketch or the bootloader).
+(it may hold the sketch).
 
 # Serial buffers
 

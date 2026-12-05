@@ -140,6 +140,9 @@ void __lgt_save_reset_flags(void)
 // Set the E2PROM emulation to E2PROM_KB (the "E2PROM size" menu; 1 KB by
 // default, 0 = off) before any global constructor runs: ECCR resets to 0x0C
 // (off), and a bootloader may leave any value. eeprom_lgt8fx.c needs it on.
+// If that size would cover the serial bootloader, the biggest size that does
+// not is used (lgt_e2prom_max_kb(): 1 KB with the factory layout), so that the
+// first E2PROM write cannot erase it.
 // Interrupts are still off here, so the two writes stay within the 6-cycle
 // window (datasheet v1.0.5, ECCR).
 void __lgt_eccr_init(void) \
@@ -148,8 +151,14 @@ void __lgt_eccr_init(void) \
 	     __attribute__((section(".init3")));
 void __lgt_eccr_init(void)
 {
+	uint8_t eccr = (E2PROM_KB ? 0x4C : 0x0C) | LGT_E2PROM_ECS;
+#if E2PROM_KB
+	uint8_t kb = lgt_e2prom_max_kb();
+	if (kb < E2PROM_KB)
+		eccr = kb == 0 ? 0x0C : kb == 1 ? 0x4C : kb == 2 ? 0x4D : 0x4E;
+#endif
 	ECCR = 0x80;
-	ECCR = (E2PROM_KB ? 0x4C : 0x0C) | LGT_E2PROM_ECS;
+	ECCR = eccr;
 }
 #endif
 
