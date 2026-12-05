@@ -11,53 +11,6 @@
         {
           "name": "LGT8fx Boards",
           "architecture": "avr",
-          "version": "2.0.8",
-          "category": "lgt8fx",
-          "url": "https://github.com/dbuezas/lgt8fx/releases/download/v2.0.8/lgt8f-2.0.8.zip",
-          "archiveFileName": "lgt8f-2.0.8.zip",
-          "checksum": "SHA-256:86f0417ebb2b6abd0229a75d356612cf63214525d0caa017f6a059ea2b97b8f6",
-          "size": "638644",
-          "help": {
-            "online": "https://github.com/dbuezas/LGT8fx/issues"
-          },
-          "toolsDependencies": [
-            {
-              "packager": "arduino",
-              "name": "avr-gcc",
-              "version": "7.3.0-atmel3.6.1-arduino7"
-            },
-            {
-              "packager": "arduino",
-              "name": "avrdude",
-              "version": "8.0.0-arduino1"
-            },
-            {
-              "packager": "arduino",
-              "name": "arduinoOTA",
-              "version": "1.3.0"
-            }
-          ],
-          "boards": [
-            {
-              "name": "LGT8F328P-LQFP32 MiniEVB"
-            },
-            {
-              "name": "LGT8F328P-LQFP48 MiniEVB"
-            },
-            {
-              "name": "LGT8F328P-LQFP32 wemos-TTGO-XI"
-            },
-            {
-              "name": "LGT8F328P-SSOP20"
-            },
-            {
-              "name": "LGT8F328D-LQFP32"
-            }
-          ]
-        },
-        {
-          "name": "LGT8fx Boards",
-          "architecture": "avr",
           "version": "2.0.7",
           "category": "lgt8fx",
           "url": "https://github.com/dbuezas/lgt8fx/releases/download/v2.0.7/lgt8f-2.0.7.zip",
