@@ -34,7 +34,9 @@
 static const uint8_t DAC0 = 4;
 
 #include "../standard/pins_arduino.h"
+// Indexes 0-10, so that a loop up to NUM_ANALOG_INPUTS reaches A10 (PE6).
+// This package has no ADC8 and ADC9: analogInputToDigitalPin(8) and (9) are -1.
 #undef NUM_ANALOG_INPUTS
-#define NUM_ANALOG_INPUTS           10
+#define NUM_ANALOG_INPUTS           11
 
 #endif
