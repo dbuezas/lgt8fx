@@ -828,6 +828,18 @@ void sysClock(uint8_t mode);
 		: "memory");					\
 	SREG = _lgt_tw_s;					\
 } while (0)
+// The same without the SREG save and restore: use it only where interrupts
+// are already off (an interrupt between the two writes breaks the sequence).
+#define LGT_TIMED_WRITE_NOINT(reg, value) do {			\
+	uint8_t _lgt_tw_v = (value);				\
+	__asm__ __volatile__ (					\
+		"sts %[r], %[unlock]"	"\n\t"			\
+		"sts %[r], %[v]"	"\n\t"			\
+		:: [r] "n" (_SFR_MEM_ADDR(reg)),		\
+		   [unlock] "r" ((uint8_t)0x80),		\
+		   [v] "r" (_lgt_tw_v)				\
+		: "memory");					\
+} while (0)
 
 // Emulated E2PROM size in KB: 0 (off), 1, 2, 4 or 8. Set by the "E2PROM size"
 // menu (platform.txt passes -DE2PROM_KB) or PlatformIO's board_build.e2prom_kb.
