@@ -17,6 +17,9 @@ same way: long headers vertical, digital pins on the left, USB at the bottom
   and LGT8F328D, and the Arduino pin numbers of the variants.
 - `boards.js`: one entry per board: cutout photo, scale and position, pin positions
   in the photo, the silkscreen label and port pin of each header pin, and the layout.
+  Headers in the middle of the board (UART / I2C blocks, ICSP) are `mode: 'grid'`
+  groups: a small table beside the board with the pins in the same rows and columns
+  as on the board, one line to the header and a dot in every hole.
 - `make.js`: builds an HTML page per board, renders it with headless Chrome and
   writes the PNG to docs/boards. It stops with an error if a label row or the
   legend would cover the photo.

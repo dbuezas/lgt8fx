@@ -100,7 +100,9 @@ function layout(b) {
   const chip = CHIPS[b.chip];
   const T = makeTransform(b);
   const rows = []; // {side, y, boxes, leader:[points]}
+  const grids = []; // callouts for inner headers
   for (const g of b.groups) {
+    if (g.mode === 'grid') { grids.push(gridCallout(g, T, chip)); continue; }
     const names = g.pins;
     let pos = g.at ? g.at : names.map((_, i) => {
       const t = names.length === 1 ? 0 : i / (names.length - 1);
@@ -135,12 +137,37 @@ function layout(b) {
       rows.push({ side: g.side, col, y: ry, boxes: boxes(pin, chip), leader, dot: [px, py] });
     });
   }
-  checkOverlap(b, T, rows);
-  return { T, rows, chip };
+  checkOverlap(b, T, rows, grids);
+  return { T, rows, chip, grids };
+}
+
+// An inner header (pins in the middle of the board, e.g. a UART, I2C or ICSP block) as a small
+// table beside the board: the pins in the same rows and columns as on the board (g.at, row by row,
+// g.cols per row), one leader from the block to the table, a dot in every hole. g.box: the table's
+// top-left corner on the page; g.mark: index of the pin marked as pin 1 (drawn with a triangle).
+const CELL_W = 76, CELL_H = 24, GAP = 4, TITLE_H = 22;
+function gridCallout(g, T, chip) {
+  if (g.at.length !== g.pins.length || g.pins.length % g.cols) throw new Error(`grid "${g.title}": ${g.at.length} positions, ${g.pins.length} pins, ${g.cols} columns`);
+  if (g.mark !== undefined && !(g.mark >= 0 && g.mark < g.pins.length)) throw new Error(`grid "${g.title}": mark ${g.mark} is not a pin`);
+  const pts = g.at.map(T.map), rowsN = g.pins.length / g.cols;
+  const cells = g.pins.map((n, i) => {
+    const pin = parsePin(n, chip), cat = pin.spec === 'pwr' ? 'pwr' : pin.spec === 'gnd' ? 'gnd' : 'name';
+    return { text: pin.label, cat, mark: g.mark === i };
+  });
+  const w = g.cols * CELL_W + (g.cols - 1) * GAP + 16 + 3, h = TITLE_H + rowsN * CELL_H + (rowsN - 1) * GAP + 12 + 3; // + borders
+  const [bx, by] = g.box;
+  // leader: from the block's edge facing the table to the table's nearest edge (both at mid height/width)
+  const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+  const c = [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2];
+  const pad = 10, near = (v, a, b) => Math.min(Math.max(v, a), b);
+  const t = [near(c[0], bx, bx + w), near(c[1], by, by + h)];
+  const s = [near(t[0], Math.min(...xs) - pad, Math.max(...xs) + pad), near(t[1], Math.min(...ys) - pad, Math.max(...ys) + pad)];
+  const frame = [[Math.min(...xs) - pad, Math.min(...ys) - pad], [Math.max(...xs) + pad, Math.max(...ys) + pad]];
+  return { title: g.title, cols: g.cols, cells, box: [bx, by, w, h], leader: [s, t], frame, dots: pts };
 }
 
 // Labels and the legend must stay off the photo: fail instead of drawing over the board.
-function checkOverlap(b, T, rows) {
+function checkOverlap(b, T, rows, grids = []) {
   const [cx, cy, cw, ch] = b.crop;
   const pc = [[cx, cy], [cx + cw, cy], [cx, cy + ch], [cx + cw, cy + ch]].map(T.map);
   const x0 = Math.min(...pc.map(p => p[0])), x1 = Math.max(...pc.map(p => p[0]));
@@ -152,6 +179,19 @@ function checkOverlap(b, T, rows) {
   }
   const [lx, ly] = b.legend, lw = b.legendW || 600, lh = legendHeight(b, lw);
   if (lx < x1 && lx + lw > x0 && ly < y1 && ly + lh > y0) bad.push('legend');
+  // callouts: not on the photo, the page edge, a label row (width estimated from its boxes), the legend or each other
+  const hit = (a, c, m = 4) => a[0] < c[0] + c[2] + m && a[0] + a[2] + m > c[0] && a[1] < c[1] + c[3] + m && a[1] + a[3] + m > c[1];
+  grids.forEach((gr, i) => {
+    const r = gr.box, name = `callout "${gr.title}"`;
+    if (hit(r, [x0, y0, x1 - x0, y1 - y0], 0)) bad.push(name);
+    if (r[0] < 0 || r[1] < 0 || r[0] + r[2] > b.W || r[1] + r[3] > b.H) bad.push(`${name} outside the page`);
+    for (const row of rows) {
+      const rw = row.boxes.length * 76;
+      if (hit(r, [row.side === 'L' ? row.col - rw : row.col, row.y - 12, rw, 24])) bad.push(`${name} on the label row at y=${row.y.toFixed(0)}`);
+    }
+    if (hit(r, [lx, ly, lw, lh])) bad.push(`${name} on the legend`);
+    grids.slice(i + 1).forEach(o => { if (hit(r, o.box)) bad.push(`${name} on callout "${o.title}"`); });
+  });
   if (bad.length) throw new Error(`${b.id}: on the photo (x ${x0.toFixed(0)}-${x1.toFixed(0)}, y ${y0.toFixed(0)}-${y1.toFixed(0)}): ${bad.join(', ')}`);
 }
 
@@ -167,11 +207,22 @@ function legendHeight(b, lw) {
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
 
 function html(b, debug) {
-  const { T, rows, chip } = layout(b);
+  const { T, rows, chip, grids } = layout(b);
   const photo = 'file://' + encodeURI(path.join(PHOTOS, b.photo));
   const [cx, cy, cw, ch] = b.crop;
   const lines = rows.map(r => `<polyline points="${r.leader.map(p => p.map(v => v.toFixed(1)).join(',')).join(' ')}"/>`).join('');
-  const dots = rows.map(r => `<circle cx="${r.dot[0].toFixed(1)}" cy="${r.dot[1].toFixed(1)}" r="${debug ? 4 : 2.6}"/>`).join('');
+  const dot = p => `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${debug ? 4 : 2.6}"/>`;
+  const dots = rows.map(r => dot(r.dot)).join('') + grids.map(gr => gr.dots.map(dot).join('')).join('');
+  const gridLines = grids.map(gr => {
+    const [[ax, ay], [cx2, cy2]] = gr.frame;
+    return `<rect class="frame" x="${ax.toFixed(1)}" y="${ay.toFixed(1)}" width="${(cx2 - ax).toFixed(1)}" height="${(cy2 - ay).toFixed(1)}" rx="4"/>`
+      + `<polyline points="${gr.leader.map(p => p.map(v => v.toFixed(1)).join(',')).join(' ')}"/>`;
+  }).join('');
+  const gridHtml = grids.map(gr => {
+    const [gx, gy] = gr.box;
+    const cells = gr.cells.map(c => `<span class="b gc" style="background:${COLORS[c.cat][0]};color:${COLORS[c.cat][1]}">${c.mark ? '&#9656;' : ''}${esc(c.text)}</span>`).join('');
+    return `<div class="grid" style="left:${gx}px;top:${gy}px"><div class="gt">${esc(gr.title)}</div><div class="gg" style="grid-template-columns:repeat(${gr.cols},${CELL_W}px)">${cells}</div></div>`;
+  }).join('\n');
   const rowHtml = rows.map(r => {
     const style = r.side === 'L' ? `right:${b.W - r.col}px;flex-direction:row-reverse` : `left:${r.col}px`;
     const bx = r.boxes.map(([cat, text, cls]) => `<span class="b ${cls || ''}" style="background:${COLORS[cat][0]};color:${COLORS[cat][1]}">${esc(text)}</span>`).join('');
@@ -199,11 +250,16 @@ circle{fill:${debug ? '#0f0' : '#555'};stroke:${debug ? '#000' : 'none'};}
 .lg .b{font-size:14px;line-height:20px;height:22px;}
 .ln{font-size:14px;margin-top:7px;}.ln .b{font-size:14px;line-height:20px;height:22px;min-width:0;}
 .credit{font-size:12px;color:#777;margin-top:6px;}
+.grid{position:absolute;border:1.6px solid #555;border-radius:6px;background:#fff;padding:4px 8px 8px;}
+.gt{font-size:14px;font-weight:bold;height:${TITLE_H - 4}px;line-height:${TITLE_H - 4}px;}
+.gg{display:grid;gap:${GAP}px;}.gc{min-width:0;padding:0 2px;font-size:15px;white-space:nowrap;}
+rect.frame{fill:none;stroke:#555;stroke-width:1.6;stroke-dasharray:4 3;}
 </style></head><body><div id="c">
 <svg width="${b.W}" height="${b.H}"><defs><clipPath id="clip"><rect x="${cx}" y="${cy}" width="${cw}" height="${ch}"/></clipPath></defs>
 <g transform="${T.matrix}"><image href="${photo}" x="0" y="0" width="${b.photoSize[0]}" height="${b.photoSize[1]}" clip-path="url(#clip)"/></g>
-${lines}${dots}</svg>
+${lines}${gridLines}${dots}</svg>
 ${rowHtml}
+${gridHtml}
 ${legend}
 </div></body></html>`;
 }
