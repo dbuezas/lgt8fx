@@ -280,6 +280,11 @@ public:
     return out.val;
   }
 
+#if defined(__LGT8FX8P__)
+  // Uses the SPI FIFOs to keep a byte waiting, so SCK does not stop between
+  // bytes (SPI.cpp).
+  static void transfer(void *buf, size_t count);
+#else
   inline static void transfer(void *buf, size_t count) {
     if (count == 0) return;
 
@@ -287,28 +292,17 @@ public:
     SPDR = *p;
     while (--count > 0) {
       uint8_t out = *(p + 1);
-#if defined(__LGT8FX8P__)
-      while ((SPFR & _BV(RDEMPT))) ;
-      uint8_t in = SPDR;
-      SPFR = (1 << 6) | (1 << 2);
-#else
 	while(!(SPSR & _BV(SPIF)));
 	uint8_t in = SPDR;
-#endif
       asm volatile("nop");
       SPDR = out;
       *p++ = in;
     }
 
-#if defined(__LGT8FX8P__)
-    while ((SPFR & _BV(RDEMPT))) ;
-    *p = SPDR;
-    SPFR = (1 << 6) | (1 << 2);
-#else
    while (!(SPSR & _BV(SPIF))) ;
     *p = SPDR;
-#endif
   }
+#endif
 
 #if defined(__LGT8FX8P__)
 #define SPI_HAS_TRANSFER_BUF
