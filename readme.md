@@ -107,7 +107,7 @@ Tutorials and details about this board:
 - [x] [Voltage References](./lgt8f/libraries/lgt328p/examples/adc_i2v56/adc_i2v56.ino) INTERNAL1V024/INTERNAL2V048/INTERNAL4V096/DEFAULT/EXTERNAL (useful for example for analogRead or DAC analogWrite via analogReference(xxx));
 - [ ] Analog Comparator (page 224 of datasheet v1.0.4)
 - [x] [Differential Amplifier](./docs/differential-amplifier/readme.md). See this [Example](./lgt8f/libraries/differential_amplifier/examples/all_vs_all/all_vs_all.ino).
-- [x] [Computation Accelerator](./lgt8f/libraries/lgt_math/readme.md): fast division and sums of products (`lgt_math` library, LGT8F328P)
+- [x] [Computation Accelerator](./lgt8f/libraries/lgt_math/readme.md): fast division, multiply-add with a 32-bit accumulator, and sums of products (`lgt_math` library with examples, LGT8F328P)
 - [x] [SoftwareSerial at any clock speed](https://github.com/dbuezas/lgt8fx/pull/26). Updated implementation without timing tables by [#jg1uaa](https://github.com/jg1uaa)
 - [x] [2 to 6 high current 80ma IO pins](https://github.com/dbuezas/lgt8fx/issues/21#issuecomment-657020605) (thanks [#rokweom](https://github.com/rokweom))
 - [x] [328p ISP programmer](./lgt8f/libraries/ISP/readme.md) (based on [#brother-yan](https://github.com/brother-yan/LGTISP)'s LGTISP)

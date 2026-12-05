@@ -39,14 +39,45 @@ CPU cycles per operation, measured on an LGT8F328P with the `speed` example (loo
 | | plain C | lgt_math | |
 |---|---:|---:|---:|
 | 32/16 division | 615 | 58 | 10.6x |
-| 16x16 multiplication | 35 | 39 | 0.9x |
-| 16x16 signed multiplication | 46 | 41 | 1.1x |
-| sum of 4 products | 203 | 88 | 2.3x |
+| 16x16 multiplication | 35 | 38 | 0.9x |
+| 16x16 signed multiplication | 45 | 34 | 1.3x |
+| multiply-add, one pair at a time (`lgt_mac`) | 48 | 26 | 1.8x |
+| sum of 4 products (`lgt_dot`) | 203 | 88 | 2.3x |
 | sum of 16 products | 692 | 142 | 4.9x |
 | sum of 64 products | 2639 | 430 | 6.1x |
 | sum of 64 products, array at an odd address | 2711 | 824 | 3.3x |
 
-Division and sums of products gain the most. A single multiplication gains nothing: the LGT8F328P already multiplies 8 x 8 bits in one cycle, and the numbers vary by a few cycles from one build to the next. `lgt_mul` is there for code that mixes it with the other functions.
+Division and sums of products gain the most. A single multiplication gains nothing (the numbers vary by a few cycles from one build to the next): see below.
+
+## The accumulator: why a single multiplication gains nothing
+
+The accelerator multiplies in one cycle, but a single `lgt_mul` also has to load both numbers into it and read the 32-bit result back, with interrupts off meanwhile: about as long as the CPU takes, since the LGT8F328P multiplies 8 x 8 bits in one cycle too.
+
+The gain comes when the result stays inside. The accelerator has a 32-bit accumulator: `lgt_mac(a, b)` adds `a * b` to it, and nothing is read back until `lgt_mac_result()`. The CPU does not do the 32-bit additions. That is what the unit is made for: filters, controllers (PID), audio and other signal processing, where most of the work is "multiply and add", many times in a row.
+
+- Pairs in two arrays: `lgt_dot(a, b, n)` (fastest: the accelerator reads the arrays itself).
+- Pairs computed on the fly: `lgt_mac_begin()`, `lgt_mac(a, b)` for each pair, `lgt_mac_result()`.
+
+```cpp
+// Sum of squares of 256 samples (the noise of a signal, its energy, an RMS value):
+lgt_mac_begin();
+for (uint16_t i = 0; i < 256; i++) {
+  int16_t x = analogRead(A0);
+  lgt_mac(x, x);                       // sum += x * x
+}
+uint32_t sumOfSquares = lgt_mac_result();
+
+// A PID controller: three products in one sum (gains in 1/256 units).
+lgt_mac_begin();
+lgt_mac(Kp, error);
+lgt_mac(Ki, integral);
+lgt_mac(Kd, error - lastError);
+int16_t output = lgt_mac_result() / 256;
+```
+
+The `accumulator` example runs both. The sum is 32 bits and wraps like `int32_t`; `lgt_mac_result16()` gives it limited to -32768..32767 instead (for 16-bit audio, for example).
+
+The multiplication itself needs no start/result pair: it is done in one cycle (see "Working in parallel" for the division, which takes 8).
 
 ## Interrupts
 
@@ -57,6 +88,7 @@ Each function turns interrupts off while it uses the accelerator (a few cycles; 
 - `test`: checks every function against plain C.
 - `speed`: the table above.
 - `fir_filter`: smooths `analogRead(A0)` with a 16-tap filter (Serial Plotter).
+- `accumulator`: the noise of A0 (standard deviation) from a sum of squares, and a PID controller, with `lgt_mac`.
 - `divide_in_parallel`: other code runs while the divider works.
 
 ## What I found on the chip

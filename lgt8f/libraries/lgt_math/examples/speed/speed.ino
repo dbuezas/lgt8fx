@@ -43,6 +43,13 @@ void setup() {
   TCNT1 = 0; s = 0; for (uint8_t i = 0; i < N; i++) s += lgt_muls(A[i], B[i]); t2 = TCNT1; sink = s;
   report(F("16x16 signed multiplication"), t1 / N, t2 / N);
 
+  // A loop that computes each pair, then adds its product: the sum stays in
+  // the accelerator's accumulator.
+  int32_t c = 0;
+  TCNT1 = 0; for (uint8_t i = 0; i < N; i++) { int16_t x = A[i] + 3, y = B[i] >> 1; c += (int32_t)x * y; } t1 = TCNT1; sink = c;
+  TCNT1 = 0; lgt_mac_begin(); for (uint8_t i = 0; i < N; i++) { int16_t x = A[i] + 3, y = B[i] >> 1; lgt_mac(x, y); } sink = lgt_mac_result(); t2 = TCNT1;
+  report(F("multiply-add, one pair at a time"), t1 / N, t2 / N);
+
   const uint8_t sizes[] = {4, 16, 64};
   for (uint8_t n : sizes) {
     TCNT1 = 0; sink = dot_c(A, B, n); t1 = TCNT1;
