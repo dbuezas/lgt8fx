@@ -671,6 +671,7 @@ long map(long, long, long, long, long);
 #ifdef __cplusplus
 extern "C" {
 #endif
+void __lgt_pinMode(uint8_t pin, uint8_t mode);
 void __lgt_digitalWrite(uint8_t pin, uint8_t val);
 int __lgt_digitalRead(uint8_t pin);
 // C++ only (sketches, libraries): C forbids an extern inline function to use
@@ -681,49 +682,77 @@ static const uint8_t _lgt_pin_bit_c[] __attribute__((unused)) = { LGT_PIN_BITS }
 static const uint8_t _lgt_pin_timer_c[] __attribute__((unused)) = { LGT_PIN_TIMERS };
 
 static inline __attribute__((always_inline))
-volatile uint8_t *_lgt_port_reg(uint8_t port, uint8_t input)
+volatile uint8_t *_lgt_port_reg(uint8_t port, uint8_t which)	// 0 PORT, 1 PIN, 2 DDR
 {
 	switch (port) {
-	case LGT_PB: return input ? &PINB : &PORTB;
-	case LGT_PC: return input ? &PINC : &PORTC;
-	case LGT_PD: return input ? &PIND : &PORTD;
+	case LGT_PB: return which == 1 ? &PINB : which == 2 ? &DDRB : &PORTB;
+	case LGT_PC: return which == 1 ? &PINC : which == 2 ? &DDRC : &PORTC;
+	case LGT_PD: return which == 1 ? &PIND : which == 2 ? &DDRD : &PORTD;
 #if defined(__LGT8FX8E__) || defined(__LGT8FX8P__)
-	case LGT_PE: return input ? &PINE : &PORTE;
+	case LGT_PE: return which == 1 ? &PINE : which == 2 ? &DDRE : &PORTE;
 #endif
 #if defined(__LGT8FX8P48__)
-	case LGT_PF: return input ? &PINF : &PORTF;
+	case LGT_PF: return which == 1 ? &PINF : which == 2 ? &DDRF : &PORTF;
 #endif
 	}
 	return 0;
 }
 
+// Set (val != 0) or clear one bit of a port register.
+static inline __attribute__((always_inline))
+void _lgt_bit_write(volatile uint8_t *r, uint8_t bit, uint8_t val)
+{
+	// sbi/cbi in asm: one instruction, so it is atomic. "*r |= bit" is
+	// not always folded into it (-Og), and a plain read-modify-write
+	// could undo a write by an interrupt. If gcc does not know the address
+	// and bit here, or the port is outside the I/O space, use cli instead.
+	// (the address goes through an integer: __builtin_constant_p of a
+	// pointer cast is always 0)
+	uint16_t a = (uint16_t)r;
+	if (__builtin_constant_p(a) && __builtin_constant_p(bit) && a < 0x40) {
+		if (!val)
+			__asm__ __volatile__ ("cbi %0, %1" :: "I" (a - __SFR_OFFSET), "I" (__builtin_ctz(bit)) : "memory");
+		else
+			__asm__ __volatile__ ("sbi %0, %1" :: "I" (a - __SFR_OFFSET), "I" (__builtin_ctz(bit)) : "memory");
+	} else {
+		uint8_t s = SREG;
+		cli();
+		if (!val) *r &= ~bit; else *r |= bit;
+		SREG = s;
+	}
+}
+
 #define _LGT_PIN_FAST(p) (__builtin_constant_p(p) && (p) < NUM_DIGITAL_PINS && \
 	_lgt_pin_timer_c[(p) < NUM_DIGITAL_PINS ? (p) : 0] == NOT_ON_TIMER)
+
+// pinMode() with a constant pin and mode (INPUT, INPUT_PULLUP, OUTPUT): one
+// sbi/cbi on DDRx, and one on PORTx for the inputs, in the order the real
+// function uses. Pins that pinMode() handles specially (the DAC pins, which
+// are not NOT_ON_TIMER; PE0/PE2: SWD; PE6: PMX2) take the real function.
+#if defined(__LGT8FX8P__)
+#define _LGT_PIN_PLAIN(p) ((p) != PIN_PE0 && (p) != PIN_PE2 && (p) != PIN_PE6)
+#else
+#define _LGT_PIN_PLAIN(p) 1
+#endif
+extern inline __attribute__((gnu_inline, always_inline))
+void pinMode(uint8_t pin, uint8_t mode)
+{
+	if (_LGT_PIN_FAST(pin) && _LGT_PIN_PLAIN(pin) && __builtin_constant_p(mode) &&
+	    (mode == INPUT || mode == INPUT_PULLUP || mode == OUTPUT)) {
+		uint8_t port = _lgt_pin_port_c[pin], bit = _lgt_pin_bit_c[pin];
+		_lgt_bit_write(_lgt_port_reg(port, 2), bit, mode == OUTPUT);
+		if (mode != OUTPUT)
+			_lgt_bit_write(_lgt_port_reg(port, 0), bit, mode == INPUT_PULLUP);
+	} else {
+		__lgt_pinMode(pin, mode);
+	}
+}
 
 extern inline __attribute__((gnu_inline, always_inline))
 void digitalWrite(uint8_t pin, uint8_t val)
 {
 	if (_LGT_PIN_FAST(pin)) {
-		volatile uint8_t *r = _lgt_port_reg(_lgt_pin_port_c[pin], 0);
-		uint8_t bit = _lgt_pin_bit_c[pin];
-		// sbi/cbi in asm: one instruction, so it is atomic. "*r |= bit" is
-		// not always folded into it (-Og), and a plain read-modify-write
-		// could undo a write by an interrupt. If gcc does not know the address
-		// and bit here, or the port is outside the I/O space, use cli instead.
-		// (the address goes through an integer: __builtin_constant_p of a
-		// pointer cast is always 0)
-		uint16_t a = (uint16_t)r;
-		if (__builtin_constant_p(a) && __builtin_constant_p(bit) && a < 0x40) {
-			if (val == LOW)
-				__asm__ __volatile__ ("cbi %0, %1" :: "I" (a - __SFR_OFFSET), "I" (__builtin_ctz(bit)) : "memory");
-			else
-				__asm__ __volatile__ ("sbi %0, %1" :: "I" (a - __SFR_OFFSET), "I" (__builtin_ctz(bit)) : "memory");
-		} else {
-			uint8_t s = SREG;
-			cli();
-			if (val == LOW) *r &= ~bit; else *r |= bit;
-			SREG = s;
-		}
+		_lgt_bit_write(_lgt_port_reg(_lgt_pin_port_c[pin], 0), _lgt_pin_bit_c[pin], val != LOW);
 	} else {
 		__lgt_digitalWrite(pin, val);
 	}

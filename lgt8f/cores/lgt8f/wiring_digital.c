@@ -28,7 +28,7 @@
 #include "wiring_private.h"
 #include "pins_arduino.h"
 
-void pinMode(uint8_t pin, uint8_t mode)
+__attribute__((noinline)) void __lgt_pinMode(uint8_t pin, uint8_t mode)
 {
 	uint8_t bit = digitalPinToBitMask(pin);
 	uint8_t port = digitalPinToPort(pin);
@@ -230,8 +230,9 @@ int __lgt_digitalRead(uint8_t pin)
 	return LOW;
 }
 
-// digitalWrite and digitalRead as real symbols (function pointers, and
+// pinMode, digitalWrite and digitalRead as real symbols (function pointers, and
 // code built without Arduino.h's inline versions)
+void pinMode(uint8_t pin, uint8_t mode) __attribute__((alias("__lgt_pinMode")));
 void digitalWrite(uint8_t pin, uint8_t val) __attribute__((alias("__lgt_digitalWrite")));
 int digitalRead(uint8_t pin) __attribute__((alias("__lgt_digitalRead")));
 
