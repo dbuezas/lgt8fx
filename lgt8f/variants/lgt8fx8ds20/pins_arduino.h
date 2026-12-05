@@ -34,8 +34,10 @@
 #define __LGT8F_SSOP20__
 #endif
 
+// The SSOP20 328D bonds out neither DAO0 (PD4) nor DAO1 (PE5): it has no
+// DAC output pin. These keep the same numbers as the QFP32 328D.
 static const uint8_t DAC0 = 4;
-static const uint8_t DAC1 = 22;
+static const uint8_t DAC1 = 26; // PE5 (DAO1), not bonded on SSOP20
 
 #include "../standard/pins_arduino.h"
 #undef NUM_ANALOG_INPUTS

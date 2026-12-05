@@ -66,7 +66,7 @@
 #elif defined(__LGT8FX8P48__)
 // Same as digital_pin_to_timer_PGM: Timer3 (OC3A/B/C) is on PF1-PF3.
 #define digitalPinHasPWM(p)         ((p) == 3 || (p) == 5 || (p) == 6 || (p) == 9 || (p) == 10 || (p) == 11 || (p) == 33 || (p) == 34 || (p) == 35)
-#elif defined(__LGT8FX8E__) || defined(__LGT8FX8P__)
+#elif defined(__LGT8FX8P__)
 // Same as digital_pin_to_timer_PGM: Timer3 (OC3A/B) is on D1/D2.
 #define digitalPinHasPWM(p)         ((p) == 1 || (p) == 2 || (p) == 3 || (p) == 5 || (p) == 6 || (p) == 9 || (p) == 10 || (p) == 11)
 #else
@@ -308,7 +308,8 @@ LGT_DEPRECATED_PIN(F7, PIN_PF7)
 	_BV(0), _BV(1), _BV(2), _BV(3), _BV(4), _BV(5), _BV(6), _BV(7), \
 	_BV(0), _BV(1), _BV(2), _BV(3), _BV(4), _BV(5), \
 	_BV(0), _BV(1), _BV(2), _BV(3), _BV(4), _BV(5)
-#if ( defined(__LGT8FX8E__) || defined(__LGT8FX8P__) ) && !defined(__LGT8FX8P48__)
+// Timer3 exists only on the 328P (the 328D has none).
+#if defined(__LGT8FX8P__) && !defined(__LGT8FX8P48__)
 #define LGT_PIN_TIMERS_1_2	TIMER3A, TIMER3B	/* 1, 2: D1, D2 */
 #else
 #define LGT_PIN_TIMERS_1_2	NOT_ON_TIMER, NOT_ON_TIMER
@@ -345,9 +346,9 @@ LGT_DEPRECATED_PIN(F7, PIN_PF7)
 	NOT_ON_TIMER, NOT_ON_TIMER, NOT_ON_TIMER, NOT_ON_TIMER /* 36-39 */
 #elif defined(__LGT8FX8E__) || defined(__LGT8FX8P__)
 #if defined(__LGT8FX8E__)
-#define LGT_PIN_TIMER_22	LGTDAO1			/* 22: E0, DAC1 */
+#define LGT_PIN_TIMER_26	LGTDAO1			/* 26: E5, DAC1 */
 #else
-#define LGT_PIN_TIMER_22	NOT_ON_TIMER
+#define LGT_PIN_TIMER_26	NOT_ON_TIMER
 #endif
 #define LGT_PIN_PORTS	LGT_PIN_PORTS_BASE, \
 	LGT_PE, LGT_PE,				/* 20-21: E1, E3 */ \
@@ -357,8 +358,8 @@ LGT_DEPRECATED_PIN(F7, PIN_PF7)
 	_BV(0), _BV(2), _BV(4), _BV(6), _BV(5), _BV(6)
 #define LGT_PIN_TIMERS	LGT_PIN_TIMERS_BASE, \
 	NOT_ON_TIMER, NOT_ON_TIMER,			/* 20-21 */ \
-	LGT_PIN_TIMER_22, NOT_ON_TIMER, NOT_ON_TIMER, \
-	NOT_ON_TIMER, NOT_ON_TIMER, NOT_ON_TIMER	/* 22-27 */
+	NOT_ON_TIMER, NOT_ON_TIMER, NOT_ON_TIMER, \
+	NOT_ON_TIMER, LGT_PIN_TIMER_26, NOT_ON_TIMER	/* 22-27 */
 #else
 #define LGT_PIN_PORTS	LGT_PIN_PORTS_BASE
 #define LGT_PIN_BITS	LGT_PIN_BITS_BASE

@@ -32,7 +32,7 @@
 #include "lgtx8e.h"
 
 static const uint8_t DAC0 = 4;
-static const uint8_t DAC1 = 22;
+static const uint8_t DAC1 = 26; // PE5 (DAO1), the same pin as PIN_PE5
 
 #include "../standard/pins_arduino.h"
 #undef NUM_ANALOG_INPUTS
