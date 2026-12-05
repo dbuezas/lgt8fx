@@ -164,8 +164,9 @@ uint8_t twi_readFrom(uint8_t address, uint8_t* data, uint8_t length, uint8_t sen
 {
   uint8_t i;
 
-  // ensure data will fit into buffer
-  if(TWI_BUFFER_LENGTH < length){
+  // ensure data will fit into buffer; 0 would make twi_masterBufferLength
+  // 255 below, and the ISR would store 256 bytes in the buffer
+  if(TWI_BUFFER_LENGTH < length || length == 0){
     return 0;
   }
 

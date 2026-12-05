@@ -135,6 +135,16 @@ void TwoWire::clearWireTimeoutFlag(void){
 
 uint8_t TwoWire::requestFrom(uint8_t address, uint8_t quantity, uint32_t iaddress, uint8_t isize, uint8_t sendStop)
 {
+  // A read gets at least one byte; with 0, twi_readFrom would read up to 256
+  // bytes into the 32-byte buffer. Nothing to read: send nothing. (After
+  // endTransmission(false) the repeated start stays pending, and the next
+  // transfer uses it, as after any endTransmission(false).)
+  if (quantity == 0) {
+    rxBufferIndex = 0;
+    rxBufferLength = 0;
+    return 0;
+  }
+
   if (isize > 0) {
   // send internal address; this mode allows sending a repeated start to access
   // some devices' internal registers. This function is executed by the hardware
