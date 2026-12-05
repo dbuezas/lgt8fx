@@ -77,6 +77,22 @@ static volatile uint8_t twi_error;
  * Input    none
  * Output   none
  */
+/*
+ * SCL = F_CPU / (16 + 2 * TWBR * 4^TWPS) (datasheet, TWI bit rate). TWBR is
+ * 8 bits, so slow clocks need the prescaler: 50 kHz at 32 MHz is TWBR 78 with
+ * TWPS 1 (312 does not fit). Rounds to the next slower clock, never faster.
+ */
+static void twi_setBitRate(uint32_t frequency)
+{
+  uint32_t div = (F_CPU + frequency - 1) / frequency;	// rounded up: never faster
+  uint32_t n = div > 16 ? (div - 16 + 1) / 2 : 0;
+  uint8_t ps = 0;
+  while (n > 255 && ps < 3) { n = (n + 3) / 4; ps++; }
+  if (n > 255) n = 255;
+  TWSR = (TWSR & 0xF8) | ps;	// TWPS1:0, keep the status bits
+  TWBR = n;
+}
+
 void twi_init(void)
 {
   // initialize state
@@ -89,14 +105,7 @@ void twi_init(void)
   digitalWrite(SCL, 1);
 
   // initialize twi prescaler and bit rate
-  cbi(TWSR, TWPS0);
-  cbi(TWSR, TWPS1);
-  TWBR = ((F_CPU / TWI_FREQ) - 16) / 2;
-
-  /* twi bit rate formula from atmega128 manual pg 204
-  SCL Frequency = CPU Clock Frequency / (16 + (2 * TWBR))
-  note: TWBR should be 10 or higher for master mode
-  It is 72 for a 16mhz Wiring board with 100kHz TWI */
+  twi_setBitRate(TWI_FREQ);
 
   // enable twi module, acks, and twi interrupt
   TWCR = _BV(TWEN) | _BV(TWIE) | _BV(TWEA);
@@ -138,12 +147,7 @@ void twi_setAddress(uint8_t address)
  */
 void twi_setFrequency(uint32_t frequency)
 {
-  TWBR = ((F_CPU / frequency) - 16) / 2;
-  
-  /* twi bit rate formula from atmega128 manual pg 204
-  SCL Frequency = CPU Clock Frequency / (16 + (2 * TWBR))
-  note: TWBR should be 10 or higher for master mode
-  It is 72 for a 16mhz Wiring board with 100kHz TWI */
+  twi_setBitRate(frequency);
 }
 
 /* 
@@ -473,6 +477,7 @@ void twi_handleTimeout(bool reset){
   if (reset) {
     // remember bitrate and address settings
     uint8_t previous_TWBR = TWBR;
+    uint8_t previous_TWPS = TWSR & 0x03;
     uint8_t previous_TWAR = TWAR;
 
     // reset the interface
@@ -482,6 +487,7 @@ void twi_handleTimeout(bool reset){
     // reapply the previous register values
     TWAR = previous_TWAR;
     TWBR = previous_TWBR;
+    TWSR = (TWSR & 0xF8) | previous_TWPS;
   }
 }
 
