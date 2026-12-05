@@ -562,8 +562,14 @@
 	}\
 } while(0)
 
+// One sbi or cbi in each branch: an interrupt that changes another pin of the
+// same port cannot be lost in between (a read-modify-write of the whole port
+// could lose it), and it is as fast. A constant val keeps one branch only.
+// (On the 328D, PORTE is not in the I/O space, so pins 20 and 21 there still
+// get a read-modify-write.)
 #define _fastioWrite(pin, val) do {\
-	_FIO_PORT_##pin = (_FIO_PORT_##pin & ~(1 << _FIO_BIT_##pin)) | ((!!(val)) << _FIO_BIT_##pin);\
+	if (val) _FIO_PORT_##pin |= (1 << _FIO_BIT_##pin);\
+	else _FIO_PORT_##pin &= ~(1 << _FIO_BIT_##pin);\
 } while(0)
 
 #define _fastioRead(pin) ((_FIO_PIN_##pin >> _FIO_BIT_##pin) & 0x1)
