@@ -11,9 +11,9 @@ Use the sketch that comes with this core: `File`/`Examples`/`LarduinoISP`/`Lardu
 
 ## Make the programmer
 
-You need a second LGT8F328P board.
+You need a second board: an LGT8F328P board, or an Arduino with an ATmega328P (Uno, Nano).
 
-1. Open `File`/`Examples`/`LarduinoISP`/`LarduinoISP` and upload it to that board like any other sketch. The default menu settings are fine: the sketch drives the serial port itself, with its own receive buffer (255 bytes). (Older versions needed a 250-byte `Serial buffers` setting.)
+1. Open `File`/`Examples`/`LarduinoISP`/`LarduinoISP` and upload it to that board like any other sketch. The default menu settings are fine: the sketch drives the serial port itself, with its own receive buffer (255 bytes). (Older versions needed a 250-byte `Serial buffers` setting.) For an ATmega328P Arduino, select that board (e.g. `Arduino Nano`) when you upload the sketch; it runs the same, at 16 MHz. I tested an LGT nano and an ATmega328P Nano as programmers.
 2. Put a capacitor (about 10 µF; minus side to `GND`) between `RESET` and `GND` of the programmer board. Without it, the IDE resets the programmer when it opens the port, and its bootloader gets the data meant for the target. Remove the capacitor when you want to upload a new sketch to the programmer board itself.
 
 ## Wiring
@@ -30,6 +30,21 @@ If the target has its own USB power, leave out the `VCC` wire. Both boards must 
 
 Optional status LEDs on the programmer (each with a resistor): D9 heartbeat, D8 error, D7 programming.
 
+### Other pins
+The pins are set at the top of `swd_lgt8fx8p.h` (`SWDIF_*`: one port, a bit each for SWC and SWD) and by `RESET` in `LarduinoISP.ino`. For example, I use A3 (SWC), A5 (SWD) and A4 (RST), so that one straight cable header with `5V`, `RESET` and `GND` (and the capacitor) fits next to them on the programmer:
+
+```
+#define SWDIF_PIN   PINC
+#define SWDIF_DIR   DDRC
+#define SWDIF_PORT  PORTC
+#define SWDIF_CLK   (1 << 3)  // PC3 = A3
+#define SWDIF_DAT   (1 << 5)  // PC5 = A5
+```
+and `#define RESET A4` in `LarduinoISP.ino` (`SWDIF_RSTN` in the header is not used).
+
+### If the programmer does not answer
+Some purple LQFP32 boards do not work as programmers: `not in sync`, or signature `0x000000` (seen with both CH9340C and CH340C USB chips; on some CH9340C boards, lifting pin 8 of that chip fixed it, see [#312](https://github.com/dbuezas/lgt8fx/issues/312)). Use another board as programmer.
+
 ## Burn a bootloader
 
 1. Select the target board and its options in `Tools`. `Variant` and `E2PROM size` pick the bootloader file: get them right.
@@ -44,7 +59,7 @@ The target now takes sketches over serial again.
 2. `Tools`/`Programmer`/`AVR ISP`.
 3. `Sketch`/`Upload Using Programmer` (or hold Shift and click Upload).
 
-This erases the bootloader: serial uploads stop working on that board until you burn the bootloader again.
+This erases the bootloader: serial uploads stop working on that board until you burn the bootloader again. To write a sketch and the bootloader at once, see "Sketch and bootloader in one file" in [the bootloaders readme](../../bootloaders/README.md).
 
 ## Every write erases the whole chip
 Before the first write, the programmer erases the whole chip over SWD (when avrdude asks for a chip erase, which it does by default before writing flash, or else before the first flash page). So every write through the programmer first erases the whole flash: the bootloader, the old sketch and the E2PROM data (the E2PROM is emulated in flash). Connecting to the target, or only reading from it, erases nothing.
