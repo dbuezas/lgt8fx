@@ -46,7 +46,11 @@
 
   #define SLEEP_MODE_DPS2        (0x07<<1)
 
-                                 /* SLEEP_128MS = 1, SLEEP_256MS = 2, SLEEP_512MS = 3, SLEEP_1S = 4 */
+/* _period_ is the period_t value minus 1: 0 (SLEEP_128MS) to 3 (SLEEP_1S).
+ * The macros write TOS = 3 - _period_: measured on an LGT8F328P, TOS 3 wakes
+ * after ~165 ms, 2 ~323 ms, 1 ~640 ms and 0 ~2.5 s. The datasheet (v1.0.5,
+ * DPS2R) lists the opposite order (00 = 128 ms ... 11 = 1 s) and shorter
+ * times; the LPRC is not calibrated. */
 #define set_DPS2_timer(_period_)         ( DPS2R = (DPS2R & (uint8_t) (1 << DPS2E)) | (1 << LPRCE) | ( 0x03 & ~((uint8_t)(_period_))) )
 
 #define DPS2_enable()                    ( DPS2R |= (uint8_t) (1<< DPS2E) )

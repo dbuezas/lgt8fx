@@ -108,12 +108,12 @@ Basic usage:
 **_The five sleep modes above can be activated for this periods: SLEEP_64MS, SLEEP_128MS, SLEEP_256MS, SLEEP_512MS, SLEEP_1S, SLEEP_2S, SLEEP_4S, SLEEP_8S, SLEEP_16S, SLEEP_32S, SLEEP_FOREVER_**  <br>
 <br>
 
-`LowPower.DeepSleep2(SLEEP_period)` <br>
+`LowPower.deepSleep2(SLEEP_period)` <br>
   --LGT8F Deep sleep mode 2 <br>
   --This function completely turn off MCU for the specified time or forever and also turn off the listed devices <br>
   --Wake up sources: Port D level change. Wake up from DPS2 identical with reset. All register and RAM data will loss. <br>
-  --Available sleep periods: SLEEP_128MS, SLEEP_256MS, SLEEP_512MS, SLEEP_1S, SLEEP_FOREVER <br>
-  --The LPRC timer is not calibrated: on my board SLEEP_1S gave a reset every ~2.55 s. <br>
+  --Available sleep periods: SLEEP_128MS, SLEEP_256MS, SLEEP_512MS, SLEEP_1S, SLEEP_FOREVER. Shorter periods give SLEEP_128MS, longer ones SLEEP_1S. <br>
+  --The LPRC timer is not calibrated: on my board the 4 periods gave a reset every ~165 ms, ~323 ms, ~640 ms and ~2.5 s. <br>
 <br>
 <br>
 
