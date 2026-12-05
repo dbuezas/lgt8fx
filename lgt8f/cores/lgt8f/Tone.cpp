@@ -76,6 +76,10 @@ volatile uint8_t timer1_pin_mask;
 volatile long timer2_toggle_count;
 volatile uint8_t *timer2_pin_port;
 volatile uint8_t timer2_pin_mask;
+// Timer 2 is 8 bits: even with the /1024 prescaler it cannot go below
+// F_CPU / 524288 (61 Hz at 32 MHz). For lower tones the ISR toggles the pin
+// only every timer2_div-th interrupt.
+volatile uint8_t timer2_div = 1, timer2_div_left = 1;
 
 #if defined(TIMSK3) && TONE_TIMER(3)
 volatile long timer3_toggle_count;
@@ -251,6 +255,7 @@ static int8_t toneBegin(uint8_t _pin)
 void tone(uint8_t _pin, unsigned int frequency, unsigned long duration)
 {
   uint8_t prescalarbits = 0b001;
+  uint8_t div2 = 1;
   long toggle_count = 0;
   uint32_t ocr = 0;
   int8_t _timer;
@@ -298,6 +303,13 @@ void tone(uint8_t _pin, unsigned int frequency, unsigned long duration)
               // can't do any better than /1024
               ocr = F_CPU / frequency / 2 / 1024 - 1;
               prescalarbits = _timer == 0 ? 0b101 : 0b111;
+              if (_timer == 2 && ocr > 255)
+              {
+                // too slow for 8 bits: toggle every div2-th interrupt
+                // ocr < 2^16 here (F_CPU / 2048 / frequency), so 16-bit math
+                div2 = ((uint16_t)ocr >> 8) + 1;
+                ocr = (uint16_t)((uint16_t)ocr + 1) / div2 - 1;
+              }
             }
           }
         }
@@ -395,6 +407,7 @@ void tone(uint8_t _pin, unsigned int frequency, unsigned long duration)
       case 2:
         OCR2A = ocr;
         timer2_toggle_count = toggle_count;
+        timer2_div = timer2_div_left = div2;
         bitWrite(TIMSK2, OCIE2A, 1);
         break;
 #endif
@@ -545,6 +558,8 @@ ISR(TIMER1_COMPA_vect)
 #ifdef USE_TIMER2
 ISR(TIMER2_COMPA_vect)
 {
+  if (--timer2_div_left) return;
+  timer2_div_left = timer2_div;
 
   if (timer2_toggle_count != 0)
   {
