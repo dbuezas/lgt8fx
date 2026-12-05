@@ -127,81 +127,46 @@ __attribute__((noinline)) void __lgt_pinMode(uint8_t pin, uint8_t mode)
 // - changed to a switch statment; added 32 bytes but much easier to read and maintain.
 // - Added more #ifdefs, now compiles for atmega645
 //
-//static inline void turnOffPWM(uint8_t timer) __attribute__ ((always_inline));
-//static inline void turnOffPWM(uint8_t timer)
+#define LGT_PWM(tccr, com, ocr, wide) \
+	{ (uint8_t)(uint16_t)&(tccr), _BV(com), (uint8_t)(uint16_t)&(ocr), wide }
+const lgt_pwm_t lgt_pwm_PGM[] PROGMEM = {
+	LGT_PWM(TCCR0A, COM0A1, OCR0A, 0),	// TIMER0A
+	LGT_PWM(TCCR0A, COM0B1, OCR0B, 0),	// TIMER0B
+	LGT_PWM(TCCR1A, COM1A1, OCR1AL, 1),	// TIMER1A
+	LGT_PWM(TCCR1A, COM1B1, OCR1BL, 1),	// TIMER1B
+	{ 0, 0, 0, 0 }, { 0, 0, 0, 0 },		// TIMER1C, TIMER2: none
+	LGT_PWM(TCCR2A, COM2A1, OCR2A, 0),	// TIMER2A
+	LGT_PWM(TCCR2A, COM2B1, OCR2B, 0),	// TIMER2B
+#if defined(__LGT8FX8P__)
+	LGT_PWM(TCCR3A, COM3A1, OCR3AL, 1),	// TIMER3A
+	LGT_PWM(TCCR3A, COM3B1, OCR3BL, 1),	// TIMER3B
+	LGT_PWM(TCCR3A, COM3C1, OCR3CL, 1),	// TIMER3C
+#endif
+};
+typedef char lgt_check_pwm_table[sizeof(lgt_pwm_PGM) / sizeof(lgt_pwm_t) == LGT_PWM_LAST - TIMER0A + 1 ? 1 : -1];
+
+const lgt_pwm_t *lgt_pwm_channel(uint8_t timer)
+{
+	if (timer < TIMER0A || timer > LGT_PWM_LAST) return 0;
+	const lgt_pwm_t *e = &lgt_pwm_PGM[timer - TIMER0A];
+	return pgm_read_byte(&e->tccr) ? e : 0;
+}
+
 static void turnOffPWM(uint8_t timer)
 {
-	switch (timer)
-	{
-		#if defined(TCCR1A) && defined(COM1A1)
-		case TIMER1A:   cbi(TCCR1A, COM1A1);    break;
-		#endif
-		#if defined(TCCR1A) && defined(COM1B1)
-		case TIMER1B:   cbi(TCCR1A, COM1B1);    break;
-		#endif
-		#if defined(TCCR1A) && defined(COM1C1)
-		case TIMER1C:   cbi(TCCR1A, COM1C1);    break;
-		#endif
-		
-		#if defined(TCCR2) && defined(COM21)
-		case  TIMER2:   cbi(TCCR2, COM21);      break;
-		#endif
-		
-		#if defined(TCCR0A) && defined(COM0A1)
-		case  TIMER0A:  cbi(TCCR0A, COM0A1);    break;
-		#endif
-		
-		#if defined(TCCR0A) && defined(COM0B1)
-		case  TIMER0B:  cbi(TCCR0A, COM0B1);    break;
-		#endif
-		#if defined(TCCR2A) && defined(COM2A1)
-		case  TIMER2A:  cbi(TCCR2A, COM2A1);    break;
-		#endif
-		#if defined(TCCR2A) && defined(COM2B1)
-		case  TIMER2B:  cbi(TCCR2A, COM2B1);    break;
-		#endif
-		
-		#if defined(TCCR3A) && defined(COM3A1)
-		case  TIMER3A:  cbi(TCCR3A, COM3A1);
-				#if !defined(__LGT8FX8P48__)
-				// SSOP20+LQFP32 share a common pin for D1(digital)+F1(timer3a), but uses analogWrite(D1)
-				// if timer via F1 was connected to pin, switch roles: revert F1 to input and D1 to output
-				if (DDRF&(1<<DDF1)) { cbi(DDRF,DDF1); sbi(DDRD,DDD1); };
-				#endif
-				break;
-		#endif
-		#if defined(TCCR3A) && defined(COM3B1)
-		case  TIMER3B:  cbi(TCCR3A, COM3B1); 
-				#if !defined(__LGT8FX8P48__)
-				// SSOP20+LQFP32 share a common pin for D2(digital)+F2(timer3b), but uses analogWrite(D2)
-				// if timer via F2 was connected to pin, switch roles: revert F2 to input and D2 to output
-				if (DDRF&(1<<DDF2)) { cbi(DDRF,DDF2); sbi(DDRD,DDD2); };
-				#endif
-				break;
-		#endif
-		#if defined(TCCR3A) && defined(COM3C1)
-		case  TIMER3C:  cbi(TCCR3A, COM3C1);    break;
-		#endif
-
-		#if defined(TCCR4A) && defined(COM4A1)
-		case  TIMER4A:  cbi(TCCR4A, COM4A1);    break;
-		#endif					
-		#if defined(TCCR4A) && defined(COM4B1)
-		case  TIMER4B:  cbi(TCCR4A, COM4B1);    break;
-		#endif
-		#if defined(TCCR4A) && defined(COM4C1)
-		case  TIMER4C:  cbi(TCCR4A, COM4C1);    break;
-		#endif			
-		#if defined(TCCR4C) && defined(COM4D1)
-		case TIMER4D:	cbi(TCCR4C, COM4D1);	break;
-		#endif			
-			
-		#if defined(TCCR5A)
-		case  TIMER5A:  cbi(TCCR5A, COM5A1);    break;
-		case  TIMER5B:  cbi(TCCR5A, COM5B1);    break;
-		case  TIMER5C:  cbi(TCCR5A, COM5C1);    break;
-		#endif
-	}
+	const lgt_pwm_t *e = lgt_pwm_channel(timer);
+	if (!e) return;
+	volatile uint8_t *tccr = (volatile uint8_t *)(uint16_t)pgm_read_byte(&e->tccr);
+	uint8_t oldSREG = SREG;
+	cli();
+	*tccr &= ~pgm_read_byte(&e->com);
+#if defined(__LGT8FX8P__) && !defined(__LGT8FX8P48__)
+	// QFP32 / SSOP20: D1 and D2 are driven from PF1/PF2 while timer 3 runs on
+	// them (see analogWrite): give the pin back to PD1/PD2.
+	if (timer == TIMER3A && (DDRF & _BV(DDF1))) { DDRF &= ~_BV(DDF1); DDRD |= _BV(DDD1); }
+	if (timer == TIMER3B && (DDRF & _BV(DDF2))) { DDRF &= ~_BV(DDF2); DDRD |= _BV(DDD2); }
+#endif
+	SREG = oldSREG;
 }
 
 void __lgt_digitalWrite(uint8_t pin, uint8_t val)
