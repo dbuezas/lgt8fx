@@ -198,7 +198,7 @@ Explore, configure and visualize timers for both atmega328p and lgt328p with thi
 
 #### [Pro Mini Style SSOP20](../../wiki/Pro-Mini-Style---SSOP20)
 
-<img src="./docs/boards/ssop20.jpg" alt="Pro Mini ssop20" width="200"> <img src="./docs/boards/ssop20_back.jpg" alt="Pro Mini ssop20" width="200"> <img src="./docs/boards/ssop20.png" alt="Pro Mini ssop20" width="200">
+<img src="./docs/boards/photos/ssop20.png" alt="Pro Mini ssop20 front" height="300"> <img src="./docs/boards/photos/ssop20_back.png" alt="Pro Mini ssop20 back" height="300"> <img src="./docs/boards/photos/ssop20_render.png" alt="Pro Mini ssop20" height="300">
 
 <img src="./docs/boards/lgt8f328p_pro_mini_ssop20_pinout.png" alt="Nano style" width="800">
 Pinout by [wollewald](https://github.com/wollewald)
@@ -207,55 +207,81 @@ Pinout by [wollewald](https://github.com/wollewald)
 
 #### [WAVGAT Pro Mini Pseudo Clone](../../wiki/WAVGAT-Pro-Mini-Pseudo-Clone)
 
-<img src="./docs/boards/WAVGAT_Pro_Mini_Clone.jpg" alt="Wavgat Pro Mini pseudo-clone" width="200"> <img src="./docs/boards/wavgat_back.jpg" alt="Wavgat Pro Mini pseudo-clone" width="200"> Chip marked as AVGA328P
+<img src="./docs/boards/photos/wavgat.png" alt="Wavgat Pro Mini pseudo-clone front" height="300"> <img src="./docs/boards/photos/wavgat_back.png" alt="Wavgat Pro Mini pseudo-clone back" height="300"> <img src="./docs/boards/photos/wavgat_render.png" alt="Wavgat Pro Mini pseudo-clone" height="300"> Chip marked as AVGA328P
+
+<img src="./docs/boards/lgt8f328p_wavgat_pro_mini_pinout.png" alt="Wavgat Pro Mini pseudo-clone pinout" width="800">
+
+Pinout made with the generator in [docs/boards/pinouts](./docs/boards/pinouts), based on [wollewald](https://github.com/wollewald)'s pinouts
 
 #### Pro Mini style
 
-<img src="./docs/boards/pro_mini_LQFP32.png" alt="Pro Mini style" width="200">
+<img src="./docs/boards/photos/pro_mini_lqfp32.png" alt="Pro Mini style" height="300">
+
 <img src="./docs/boards/lgt8f328p_pro_mini_qfp32l_pinout.png" alt="Nano style" width="800">
 
 Pinout by [wollewald](https://github.com/wollewald) Visit his Electronic projects blog here https://wolles-elektronikkiste.de/en/
 
 #### [Nano Style](../../wiki/Nano-Style)
 
-<img src="./docs/boards/nano.jpg" alt="Nano style" width="200"> <img src="./docs/boards/nano_back.jpg" alt="Nano style" width="200">
+<img src="./docs/boards/photos/nano.png" alt="Nano style front" height="300"> <img src="./docs/boards/photos/nano_back.png" alt="Nano style back" height="300"> <img src="./docs/boards/photos/nano_lqfp32.png" alt="Nano style" height="300">
 
-<img src="./docs/boards/nano_LQFP32.png" alt="Nano style" width="200">
 <img src="./docs/boards/lgt8f328p_nano_qfp32l_pinout.png" alt="Nano style" width="800">
 
 Pinout by [wollewald](https://github.com/wollewald)
 
-Like this pinout?
-
-[Create](./docs/boards/pinouts) more pinouts for the other boards!
-
 #### [Wemos TTGO XI](../../wiki/Wemos-TTGO-XI)
 
-<img src="./docs/boards/wemos.jpg" alt="Wemos Nano style" width="200"> <img src="./docs/boards/wemos back.jpg" alt="Wemos Nano style" width="200">
+<img src="./docs/boards/photos/ttgo.png" alt="Wemos TTGO XI front" height="300"> <img src="./docs/boards/photos/ttgo_back.png" alt="Wemos TTGO XI back" height="300">
 
-<img src="./docs/boards/TTGO_XI_8F328P-U_nano_V3.0_LQFP32.png" alt="Wemos Nano style" width="200">
+<img src="./docs/boards/lgt8f328p_ttgo_xi_pinout.png" alt="Wemos TTGO XI pinout" width="800">
 
-#### Uno Style
+Pinout made with the generator in [docs/boards/pinouts](./docs/boards/pinouts), based on [wollewald](https://github.com/wollewald)'s pinouts
 
-<img src="./docs/boards/uno_LQFP32.jpeg" alt="Uno style" width="200">
+#### Uno style (blue, LGT8F328 UNO R3)
+
+The most common LGT Uno sold now (USB-C or USB-B, CH340, 16 MHz crystal).
+
+<img src="./docs/boards/photos/uno_blue.png" alt="Uno style, blue LGT8F328 UNO R3" height="300">
+
+<img src="./docs/boards/lgt8f328p_uno_blue_pinout.png" alt="Uno style, blue LGT8F328 UNO R3 pinout" width="800">
+
+Pinout made with the generator in [docs/boards/pinouts](./docs/boards/pinouts), based on [wollewald](https://github.com/wollewald)'s pinouts
+
+#### Uno style (keyes, 3-row headers)
+
+<img src="./docs/boards/photos/uno_keyes.png" alt="Uno style, keyes" height="300">
+
+<img src="./docs/boards/lgt8f328p_uno_qfp32l_pinout.png" alt="Uno style pinout" width="800">
+
+Pinout made with the generator in [docs/boards/pinouts](./docs/boards/pinouts), based on [wollewald](https://github.com/wollewald)'s pinouts
 
 ## *-->LGT8F328D-LQFP32*
 
 #### LARDUINO Uno style
 
-<img src="./docs/boards/larduino_uno-front.jpg" alt="Larduino Uno style" width="200"> <img src="./docs/boards/larduino_uno-back.jpg" alt="Larduino Uno style" width="210">
+<img src="./docs/boards/photos/larduino.png" alt="Larduino Uno style front" height="300"> <img src="./docs/boards/photos/larduino_back.png" alt="Larduino Uno style back" height="300">
+
+<img src="./docs/boards/lgt8f328d_larduino_uno_pinout.png" alt="Larduino Uno style pinout" width="800">
+
+Pinout made with the generator in [docs/boards/pinouts](./docs/boards/pinouts), based on [wollewald](https://github.com/wollewald)'s pinouts
 
 ## *-->LGT8F328P-LQFP48*
 
-#### Nano Style
+#### Nano style
 
 <img src="https://user-images.githubusercontent.com/777196/232343332-d8d93c6b-80b1-4865-9910-bfa864a91081.png" alt="Nano style" width="200">
 <img src="./docs/boards/lgt8f328p_nano_qfp48l_pinout.png" alt="Nano style" width="800">
 Pinout by [wollewald](https://github.com/wollewald)
 
-#### Uno Style
+#### Uno style
 
-<img src="./docs/boards/uno_LQFP48.png" alt="Uno style" width="200">
+<img src="./docs/boards/photos/uno48.png" alt="Uno style LQFP48" height="300">
+
+<img src="./docs/boards/lgt8f328p_uno_qfp48l_pinout.png" alt="Uno style LQFP48 pinout" width="800">
+
+Pinout made with the generator in [docs/boards/pinouts](./docs/boards/pinouts), based on [wollewald](https://github.com/wollewald)'s pinouts
+
+Like these pinouts? [Make](./docs/boards/pinouts/README.md) more for other boards!
 
 # Docs & links
 
