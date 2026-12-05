@@ -1,3 +1,6 @@
+// ISP of the lgt8fx core (https://github.com/dbuezas/lgt8fx/), based on
+// brother_yan's LGTISP and LarduinoISP. Called LarduinoISP here until December 2026.
+//
 // 20 July 2020 David Buezas
 // - Bundled
 // * Upload it like any other sketch (default menus).
@@ -67,7 +70,7 @@
 // - The SPI functions herein were developed for the AVR910_ARD programmer 
 // - More information at http://code.google.com/p/mega-isp
 
-// LarduinoISP for LGTF8FX8P Series
+// ISP for the LGT8FX8P series
 #include "swd_lgt8fx8p.h"
 
 // The serial port (USART0, 115200 baud, D0/D1) is driven here, not through

@@ -75,7 +75,7 @@ menu.e2prom=E2PROM size
 328.menu.e2prom.8k_boot.bootloader.e2prom_suffix=_e8
 
 # Serial buffers (RX/TX, in bytes). The menu id stays arduino_isp, so a
-# saved choice still works. (LarduinoISP needed a 250-byte option; it now
+# saved choice still works. (The ISP sketch, called LarduinoISP then, needed a 250-byte option; it now
 # drives the UART itself.)
 328.menu.arduino_isp.disable=64 (normal)
 328.menu.arduino_isp.disable.build.SERIAL_RX_BUFFER_SIZE=64

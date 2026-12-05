@@ -1,19 +1,27 @@
-# LarduinoISP
+# ISP
 
-LarduinoISP turns an LGT8F328P board into a programmer for other LGT8F328P boards. The programmer talks to the target through its debug pins (SWD and SWC) and acts like an "AVR ISP" (STK500) to the Arduino IDE and avrdude.
+The ISP sketch of this core turns an LGT8F328P board (or an ATmega328P Arduino) into a programmer for other LGT8F328P boards. The programmer talks to the target through its debug pins (SWD and SWC) and acts like an "AVR ISP" (STK500) to the Arduino IDE and avrdude.
 
 Use it to:
 - burn a bootloader (`Tools`/`Burn Bootloader`), for example the new bootloaders of this core or a different E2PROM size;
 - upload a sketch without a bootloader (`Sketch`/`Upload Using Programmer`);
 - bring back a board that no longer takes serial uploads.
 
-Use the sketch that comes with this core: `File`/`Examples`/`LarduinoISP`/`LarduinoISP`.
+Use the sketch that comes with this core: `File`/`Examples`/`ISP`/`ISP`.
+
+It started as LarduinoISP, then brother_yan's [LGTISP](https://github.com/brother-yan/LGTISP) (see [Credits](#credits)), and was called LarduinoISP in this core until December 2026. What is new in this version:
+- It works with the default menus: it drives the serial port itself, with a 255-byte receive buffer. The old sketch needed a 250-byte `Serial buffers` setting, or it lost half of the first page.
+- Connecting to a locked target no longer erases it: only a write does (avrdude's chip erase, or the first flash page). Reading erases nothing.
+- avrdude terminal commands to read a target and to unlock it by erasing only its first 1 KB (see [below](#read-a-target-with-the-avrdude-terminal)).
+- E2PROM writes are refused, instead of being accepted and lost. (avrdude 8 answers a write that does not read back with a chip erase.)
+- It refuses a page that does not fit its buffer, instead of overflowing it.
+- This readme: wiring, other pins, recovery of a board that does not answer, and what avrdude prints.
 
 ## Make the programmer
 
 You need a second board: an LGT8F328P board, or an Arduino with an ATmega328P (Uno, Nano).
 
-1. Open `File`/`Examples`/`LarduinoISP`/`LarduinoISP` and upload it to that board like any other sketch. The default menu settings are fine: the sketch drives the serial port itself, with its own receive buffer (255 bytes). (Older versions needed a 250-byte `Serial buffers` setting.) For an ATmega328P Arduino, select that board (e.g. `Arduino Nano`) when you upload the sketch; it runs the same, at 16 MHz. I tested an LGT nano and an ATmega328P Nano as programmers.
+1. Open `File`/`Examples`/`ISP`/`ISP` and upload it to that board like any other sketch. The default menu settings are fine: the sketch drives the serial port itself, with its own receive buffer (255 bytes). (Older versions needed a 250-byte `Serial buffers` setting.) For an ATmega328P Arduino, select that board (e.g. `Arduino Nano`) when you upload the sketch; it runs the same, at 16 MHz. I tested an LGT nano and an ATmega328P Nano as programmers.
 2. Put a capacitor (about 10 µF; minus side to `GND`) between `RESET` and `GND` of the programmer board. Without it, the IDE resets the programmer when it opens the port, and its bootloader gets the data meant for the target. Remove the capacitor when you want to upload a new sketch to the programmer board itself.
 
 ## Wiring
@@ -31,7 +39,7 @@ If the target has its own USB power, leave out the `VCC` wire. Both boards must 
 Optional status LEDs on the programmer (each with a resistor): D9 heartbeat, D8 error, D7 programming.
 
 ### Other pins
-The pins are set at the top of `swd_lgt8fx8p.h` (`SWDIF_*`: one port, a bit each for SWC and SWD) and by `RESET` in `LarduinoISP.ino`. For example, I use A3 (SWC), A5 (SWD) and A4 (RST), so that one straight cable header with `5V`, `RESET` and `GND` (and the capacitor) fits next to them on the programmer:
+The pins are set at the top of `swd_lgt8fx8p.h` (`SWDIF_*`: one port, a bit each for SWC and SWD) and by `RESET` in `ISP.ino`. For example, I use A3 (SWC), A5 (SWD) and A4 (RST), so that one straight cable header with `5V`, `RESET` and `GND` (and the capacitor) fits next to them on the programmer:
 
 ```
 #define SWDIF_PIN   PINC
@@ -40,7 +48,7 @@ The pins are set at the top of `swd_lgt8fx8p.h` (`SWDIF_*`: one port, a bit each
 #define SWDIF_CLK   (1 << 3)  // PC3 = A3
 #define SWDIF_DAT   (1 << 5)  // PC5 = A5
 ```
-and `#define RESET A4` in `LarduinoISP.ino` (`SWDIF_RSTN` in the header is not used).
+and `#define RESET A4` in `ISP.ino` (`SWDIF_RSTN` in the header is not used).
 
 ### If the programmer does not answer
 Some purple LQFP32 boards do not work as programmers: `not in sync`, or signature `0x000000` (seen with both CH9340C and CH340C USB chips; on some CH9340C boards, lifting pin 8 of that chip fixed it, see [#312](https://github.com/dbuezas/lgt8fx/issues/312)). Use another board as programmer.
@@ -90,10 +98,10 @@ After the programmer has written the chip, the sleep modes ADC noise reduction, 
 - [wolles-elektronikkiste.de](https://wolles-elektronikkiste.de/en/lgt8f328p-lqfp32-boards#larduinoisp)
 - [rickygai's LGT8F328P guide (PDF)](https://github.com/rickygai/arduino/blob/main/LGT8F328P.pdf)
 
-Their menu names can be older than the ones above.
+They call the sketch LarduinoISP, and their menu names can be older than the ones above.
 
 ## Credits
 
-- The ISP code is by brother_yan: [brother-yan/LGTISP](https://github.com/brother-yan/LGTISP), based on ArduinoISP by Randall Bohn.
+- The ISP code is based on brother_yan's [brother-yan/LGTISP](https://github.com/brother-yan/LGTISP), itself based on ArduinoISP by Randall Bohn. The changes listed at the top are mine.
 - The avrdude terminal commands come from [SuperUserNameMan/LGTISP](https://github.com/SuperUserNameMan/LGTISP), a fork of brother_yan's code.
 - Older projects: [LGTMCU/LarduinoISP](https://github.com/LGTMCU/LarduinoISP), [nicechao/ISP4LGT8F328P](https://github.com/nicechao/ISP4LGT8F328P).

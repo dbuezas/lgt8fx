@@ -72,7 +72,7 @@ as when no upload comes. The 88A bootloader (4 MHz) still uses a fixed 19200 bau
 `make <target>_noread` (for example `make lgt8f328p_noread`) builds
 `optiboot_<target>_noread.hex`, a bootloader that does not let avrdude read back what was
 uploaded before. Only `lgt8fx8p/optiboot_lgt8f328p_noread.hex` is committed (tested on a 328P board).
-`boards.txt` has no menu entry for it: burn it by hand with a LarduinoISP programmer (on its port;
+`boards.txt` has no menu entry for it: burn it by hand with [this core's ISP programmer](../libraries/ISP/readme.md) (on its port;
 the first command erases the chip):
 
 ```
@@ -95,7 +95,7 @@ What it does:
 
 What it does not protect:
 
-- SWD. An SWD programmer (LarduinoISP, LGTISP) can still read the chip. The datasheet does not
+- SWD. An SWD programmer (this core's ISP, LGTISP) can still read the chip. The datasheet does not
   document lock bits.
 - On the 88D and 88A the E2PROM is separate data flash, and it is not erased. On the 328D the
   E2PROM pages above the bootloader may survive. Those builds are not tested on a board.
@@ -118,7 +118,7 @@ and the sketch's reset jump moves to vector 26 (byte 0x68), where the bootloader
 
 `hello/hello_lgt8f328p_with_bootloader.hex` is a ready one for the 328P (32 MHz, 1 KB E2PROM): it
 blinks D13 and prints "Hello World" at 9600 baud (`hello/hello.ino`). Tested on a 328P board:
-written with a LarduinoISP programmer, it runs, and the bootloader then takes new sketches over USB.
+written with this core's ISP programmer, it runs, and the bootloader then takes new sketches over USB.
 
 ## Building
 
