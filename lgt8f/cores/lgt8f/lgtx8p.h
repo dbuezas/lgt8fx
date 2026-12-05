@@ -189,7 +189,8 @@ Description     : Original version.
 
 #define C0XR    _SFR_IO8(0x31)
 #define C0OE    6
-#define C0HSYE  5
+#define C0HYSE  5
+#define C0HSYE  C0HYSE  // old misspelled name, kept so old sketches build
 #define C0PS0   4
 #define C0WKE   3
 #define C0FEN   2
@@ -213,7 +214,8 @@ Description     : Original version.
 
 #define C1XR    _SFR_IO8(0x1A)
 #define C1OE    6
-#define C1HSYE  5
+#define C1HYSE  5
+#define C1HSYE  C1HYSE  // old misspelled name, kept so old sketches build
 #define C1PS0   4
 #define C1WKE   3
 #define C1FEN   2
