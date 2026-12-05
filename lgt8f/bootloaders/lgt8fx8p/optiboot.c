@@ -311,17 +311,16 @@ typedef union {
 #endif
 
 /* Watchdog settings */
+// main() runs the WDT from the 32 kHz RC (PMCR WCLKS), where the periods are
+// 2K..1024K cycles: 64 ms to 32 s (datasheet, WDTCSR). The old names here were
+// the 2 MHz ones, so "32MS" was really 2 s.
 #define WATCHDOG_OFF    (0)
-#define WATCHDOG_1MS   (_BV(WDE))
-#define WATCHDOG_2MS   (_BV(WDP0) | _BV(WDE))
-#define WATCHDOG_4MS   (_BV(WDP1) | _BV(WDE))
-#define WATCHDOG_8MS  (_BV(WDP1) | _BV(WDP0) | _BV(WDE))
-#define WATCHDOG_16MS  (_BV(WDP2) | _BV(WDE))
-#define WATCHDOG_32MS  (_BV(WDP2) | _BV(WDP0) | _BV(WDE))
-#define WATCHDOG_64MS     (_BV(WDP2) | _BV(WDP1) | _BV(WDE))
-#define WATCHDOG_128MS     (_BV(WDP2) | _BV(WDP1) | _BV(WDP0) | _BV(WDE))
-#define WATCHDOG_256MS     (_BV(WDP3) | _BV(WDE))
-#define WATCHDOG_512MS     (_BV(WDP3) | _BV(WDP0) | _BV(WDE))
+#define WATCHDOG_64MS   (_BV(WDE))
+#define WATCHDOG_128MS  (_BV(WDP0) | _BV(WDE))
+#define WATCHDOG_256MS  (_BV(WDP1) | _BV(WDE))
+#define WATCHDOG_512MS  (_BV(WDP1) | _BV(WDP0) | _BV(WDE))
+#define WATCHDOG_1S     (_BV(WDP2) | _BV(WDE))
+#define WATCHDOG_2S     (_BV(WDP2) | _BV(WDP0) | _BV(WDE))
 
 /* Function Prototypes */
 /* The main function is in init9, which removes the interrupt vector table */
@@ -547,8 +546,8 @@ int main(void) {
 
   // The UART is set up by autobaud(), from the first byte avrdude sends.
 
-  // Set up watchdog to trigger after 500ms
-  watchdogConfig(WATCHDOG_32MS);
+  // Wait 1 s for avrdude after a reset, as upstream optiboot does (it was 2 s)
+  watchdogConfig(WATCHDOG_1S);
 
 #if (LED_START_FLASHES > 0) || defined(LED_DATA_FLASH)
   /* Set LED pin as output */
@@ -862,7 +861,7 @@ int main(void) {
     }
     else if (ch == STK_LEAVE_PROGMODE) { /* 'Q' */
       // Adaboot no-wait mod
-      watchdogConfig(WATCHDOG_16MS);
+      watchdogConfig(WATCHDOG_64MS);  // start the sketch soon (it was 1 s)
       verifySpace();
     }
     else {
@@ -992,7 +991,7 @@ void getNch(uint8_t count) {
 
 void verifySpace() {
   if (getch() != CRC_EOP) {
-    watchdogConfig(WATCHDOG_32MS);    // shorten WD timeout
+    watchdogConfig(WATCHDOG_64MS);    // shorten WD timeout
     while (1)			      // and busy-loop so that WD causes
       ;				      //  a reset and app start.
   }
