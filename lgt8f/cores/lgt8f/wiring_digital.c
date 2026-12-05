@@ -48,7 +48,7 @@ __attribute__((noinline)) void __lgt_pinMode(uint8_t pin, uint8_t mode)
 	if((mode == ANALOG) && (pin == DAC0)) { // enable DAC
 		DACON |= 0xC;
 	} else if(pin == DAC0) {
-		DACON = 0x3;	// disable DAC
+		DACON &= ~0x0C;	// DAC off, keep the reference (DAVS 11 would turn it off too)
 	} else if(pin == PIN_PE0 || pin == PIN_PE2) {
 		// disable SWD/SWC for E0/E2: SWDD changes only when written twice
 		// within 4 cycles, so hold interrupts off in between
@@ -81,15 +81,14 @@ __attribute__((noinline)) void __lgt_pinMode(uint8_t pin, uint8_t mode)
 		*out |= bit;
 		SREG = oldSREG;
 	} else if (mode == ANALOG) {
-		// Analog input (ADC, comparator): high impedance, no pull-up.
-		// On a DAC output pin the DAC drives the pin, so leave it as it is.
-		if (LGT_NOT_DACO(pin)) {
-			uint8_t oldSREG = SREG;
-			cli();
-			*reg &= ~bit;
-			*out &= ~bit;
-			SREG = oldSREG;
-		}
+		// Analog input (ADC, comparator) or DAC output: high impedance, no
+		// pull-up. The DAC drives its pin only while the port does not: as
+		// an output, the pin pulls the DAC output to its PORT level.
+		uint8_t oldSREG = SREG;
+		cli();
+		*reg &= ~bit;
+		*out &= ~bit;
+		SREG = oldSREG;
 	} else if(LGT_NOT_DACO(pin) || (mode == OUTPUT)) {
 		uint8_t oldSREG = SREG;
                 cli();
