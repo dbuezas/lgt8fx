@@ -178,9 +178,16 @@ void sysClock(uint8_t mode)
 		// enable external crystal
 		LGT_TIMED_WRITE_NOINT(PMCR, 0x97);
 
-		// waiting for crystal stable (about as long as the two old GPIOR0
-		// loops, ~4000 cycles, without using the sketch's GPIOR0)
-		_lgt8fx_delay_cycles(4096);
+		// Wait for the crystal to start before switching to it: if it is
+		// not running, the system stops working after the switch
+		// (datasheet v1.0.5, clock source switching). The datasheet only
+		// says "normally a wait in the us range is enough". This was 4096
+		// cycles (256 us), short for a crystal: MHz crystals usually need
+		// 1-2 ms, and LGT's own core (Larduino_HSP) waits 20 ms. The clock
+		// is still the internal RC here, at 16 MHz after the CLKPR write
+		// above, so 32000 cycles are 2 ms. This only costs boot time when
+		// the external crystal is selected.
+		_lgt8fx_delay_cycles(32000);
 
 		// switch to external crystal
 		LGT_TIMED_WRITE_NOINT(PMCR, 0xb7);
