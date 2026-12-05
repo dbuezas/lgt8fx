@@ -20,6 +20,11 @@ extern "C" {
 /* ----------------------------- USB interface ----------------------------- */
 /* ------------------------------------------------------------------------- */
 
+// usbdrv.h declares the descriptors as char, so bytes above 0x7F narrow:
+// that is intended here (C++11 makes it an error at the IDE's default
+// warning level).
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wnarrowing"
 PROGMEM const char usbHidReportDescriptor[52] = { /* USB report descriptor, size must match usbconfig.h */
     0x05, 0x01,                    // USAGE_PAGE (Generic Desktop)
     0x09, 0x02,                    // USAGE (Mouse)
@@ -49,6 +54,7 @@ PROGMEM const char usbHidReportDescriptor[52] = { /* USB report descriptor, size
     0xC0,                          //   END_COLLECTION
     0xC0,                          // END COLLECTION
 };
+#pragma GCC diagnostic pop
 
 /* This is the same report descriptor as seen in a Logitech mouse. The data
  * described by this descriptor consists of 4 bytes:

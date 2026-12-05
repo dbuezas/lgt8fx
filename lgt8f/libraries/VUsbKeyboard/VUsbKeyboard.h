@@ -30,6 +30,11 @@ static uchar    idleRate;           // in 4 ms units
  * Redundant entries (such as LOGICAL_MINIMUM and USAGE_PAGE) have been omitted
  * for the second INPUT item.
  */
+// usbdrv.h declares the descriptors as char, so bytes above 0x7F narrow:
+// that is intended here (C++11 makes it an error at the IDE's default
+// warning level).
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wnarrowing"
 PROGMEM const char usbHidReportDescriptor[35] = { /* USB report descriptor */
   0x05, 0x01,                    // USAGE_PAGE (Generic Desktop) 
   0x09, 0x06,                    // USAGE (Keyboard) 
@@ -50,6 +55,7 @@ PROGMEM const char usbHidReportDescriptor[35] = { /* USB report descriptor */
   0x81, 0x00,                    //   INPUT (Data,Ary,Abs) 
   0xc0                           // END_COLLECTION 
 };
+#pragma GCC diagnostic pop
 
 /* Keyboard usage values, see usb.org's HID-usage-tables document, chapter
  * 10 Keyboard/Keypad Page for more codes.

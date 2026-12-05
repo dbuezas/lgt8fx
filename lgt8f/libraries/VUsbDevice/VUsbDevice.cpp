@@ -23,6 +23,11 @@ VUsbGenericDevice VUsbDevice;
 /* ----------------------------- USB interface ----------------------------- */
 /* ------------------------------------------------------------------------- */
 
+// usbdrv.h declares the descriptors as char, so bytes above 0x7F narrow:
+// that is intended here (C++11 makes it an error at the IDE's default
+// warning level).
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wnarrowing"
 PROGMEM const char usbHidReportDescriptor[22] = {    /* USB report descriptor */
     0x06, 0x00, 0xff,              // USAGE_PAGE (Generic Desktop)
     0x09, 0x01,                    // USAGE (Vendor Usage 1)
@@ -35,6 +40,7 @@ PROGMEM const char usbHidReportDescriptor[22] = {    /* USB report descriptor */
     0xb2, 0x02, 0x01,              //   FEATURE (Data,Var,Abs,Buf)
     0xc0                           // END_COLLECTION
 };
+#pragma GCC diagnostic pop
 
 /* Since we define only one feature report, we don't use report-IDs (which
  * would be the first byte of the report). The entire report consists of 128
@@ -53,6 +59,7 @@ extern "C"{
 #endif 
 uchar   usbFunctionRead(uchar *data, uchar len)
 {
+	(void)len;
 	// return pin status of current selected port
 	uchar pinv = digitalRead(portn);	
 
@@ -67,6 +74,7 @@ uchar   usbFunctionRead(uchar *data, uchar len)
  */
 uchar   usbFunctionWrite(uchar *data, uchar len)
 {
+	(void)len;
 	portn = data[0];
 	
 	if(data[1] < 2) {

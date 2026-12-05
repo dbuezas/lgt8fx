@@ -81,7 +81,7 @@ void SPIClass::end() {
 }
 
 #if defined(__LGT8FX8P__)
-  const static void SPIClass::transfer(void * buf, void * retbuf, size_t count) {
+  void SPIClass::transfer(void * buf, void * retbuf, size_t count) {
     if (count == 0) return;
     // Start with empty FIFOs: a byte left in the read FIFO (e.g. from SPDR
     // written directly) would be taken as this transfer's first byte.
@@ -96,11 +96,11 @@ void SPIClass::end() {
       while(writecount-->0) {
         while(SPFR & _BV(WRFULL));
         SPDR = *p++;
-        if (!(SPFR & _BV(RDEMPT))) { uint8_t in = SPDR; count--; }
+        if (!(SPFR & _BV(RDEMPT))) { (void)SPDR; count--; }
         }
       while (count-->0) {
         while (SPFR & _BV(RDEMPT));
-        uint8_t in = SPDR;
+        (void)SPDR;
         }
       }
    else if (!buf && retbuf) {
