@@ -5,7 +5,7 @@
 menu.clock_source=Clock Source
 menu.clock_div=Clock Divider
 menu.variant=Variant
-menu.arduino_isp=SERIAL_RX_BUFFER_SIZE
+menu.arduino_isp=Serial buffers
 menu.upload_speed=Upload speed
 menu.e2prom=E2PROM size
 
@@ -68,11 +68,20 @@ menu.e2prom=E2PROM size
 328.menu.e2prom.8k_boot.upload.maximum_size=15360
 328.menu.e2prom.8k_boot.bootloader.e2prom_suffix=_e8
 
-# Arduino as ISP
+# Serial buffers (RX/TX, in bytes). The menu id stays arduino_isp, so a
+# saved "250 (to burn ISP)" choice still works.
 328.menu.arduino_isp.disable=64 (normal)
 328.menu.arduino_isp.disable.build.SERIAL_RX_BUFFER_SIZE=64
+328.menu.arduino_isp.disable.build.SERIAL_TX_BUFFER_SIZE=64
 328.menu.arduino_isp.enable=250 (to burn ISP)
 328.menu.arduino_isp.enable.build.SERIAL_RX_BUFFER_SIZE=250
+328.menu.arduino_isp.enable.build.SERIAL_TX_BUFFER_SIZE=64
+328.menu.arduino_isp.small=32 (64 bytes more RAM)
+328.menu.arduino_isp.small.build.SERIAL_RX_BUFFER_SIZE=32
+328.menu.arduino_isp.small.build.SERIAL_TX_BUFFER_SIZE=32
+328.menu.arduino_isp.tiny=16 (96 bytes more RAM)
+328.menu.arduino_isp.tiny.build.SERIAL_RX_BUFFER_SIZE=16
+328.menu.arduino_isp.tiny.build.SERIAL_TX_BUFFER_SIZE=16
 
 # Clock source
 328.menu.clock_source.internal=Internal 32MHz

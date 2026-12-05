@@ -15,10 +15,10 @@ This is an implementation of LGT8Fx8P ISP download protocol. You can make arduin
 ## usage
 
 ### Prepare a board to use as Programmer
-   1. In the menu select: `Tools`/`Arduino as ISP`/`SERIAL_RX_BUFFER_SIZE to 250`
+   1. In the menu select: `Tools`/`Serial buffers`/`250 (to burn ISP)`
    2. Open `File`/`Examples`/`LarduinoISP`/`LarduinoISP`
    3. Upload the sketch.
-   4. Go back to normal serial buffer size: `Tools`/`Arduino as ISP`/`Default`
+   4. Go back to normal serial buffer size: `Tools`/`Serial buffers`/`64 (normal)`
    5. Put a capacitor (e.g 10uF) between the `RESET` pin and `VCC` pin of ISP board to avoid resets while uploading. Alternatively, short `RESET` and `VCC`, but make sure to NOT press the reset button in the board.
    6. Congratulations, you have a LGTISP Programmer now!
    

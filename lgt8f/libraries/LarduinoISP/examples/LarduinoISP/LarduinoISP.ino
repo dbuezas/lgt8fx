@@ -1,7 +1,7 @@
 // 20 July 2020 David Buezas
 // - Bundled and added menu utility
 // * When uploading to the programmer,
-//   select in the menu: Tools/Arduino as ISP/SERIAL_RX_BUFFER_SIZE to 250)
+//   select in the menu: Tools/Serial buffers/250 (to burn ISP))
 // * Before using the ISP to program another board, 
 //   connect (in the ISP board) the reset pin to gnd via a capacitor,
 //   or (at your own risk) short reset to vcc.
@@ -59,7 +59,7 @@
 #include "swd_lgt8fx8p.h"
 
 #if SERIAL_RX_BUFFER_SIZE < 250 // 64 bytes的RX缓冲不够大
-#error : Please change the macro SERIAL_RX_BUFFER_SIZE to 250 (In the menu: Tools/Arduino as ISP/SERIAL_RX_BUFFER_SIZE)
+#error : Please change the macro SERIAL_RX_BUFFER_SIZE to 250 (In the menu: Tools/Serial buffers/250 (to burn ISP))
 #endif
 
 #define RESET	10
