@@ -127,6 +127,16 @@ static int __analogRead(uint8_t pin)
 	if (pin >= 18) pin -= 18; // allow for channel or pin numbers
 #elif defined(__AVR_ATmega1284__) || defined(__AVR_ATmega1284P__) || defined(__AVR_ATmega644__) || defined(__AVR_ATmega644A__) || defined(__AVR_ATmega644P__) || defined(__AVR_ATmega644PA__)
 	if (pin >= 24) pin -= 24; // allow for channel or pin numbers
+#elif defined(__LGT8F__)
+	// A pin number (A0 = 14 ...) or an internal channel name (V5D1, IVREF,
+	// ...) is channel pin - 14. Below 14, pin is the analog input number n
+	// of An: A8-A11 are channels 9-12 (8 is 1/5 VCC), so map it like A8-A11.
+	if (pin < 14) {
+		int8_t d = analogInputToDigitalPin(pin);
+		if (d < 0) return 0;	// no such analog input on this chip
+		pin = d;
+	}
+	pin -= 14;
 #else
 	if (pin >= 14) pin -= 14; // allow for channel or pin numbers
 #endif
