@@ -1,6 +1,10 @@
 name: Manual Release
 on:
     workflow_dispatch: # can be ran manually
+      inputs:
+        version:
+          description: "Version, e.g. 3.0.1 (newer than the last one)"
+          required: true
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -11,7 +15,11 @@ jobs:
       with:
         fetch-depth: 0 # full history, for the rebase below
     - name: Build the zip and update the board index
-      run: echo "RELEASE_VERSION=$(node make.js)" >> $GITHUB_ENV
+      env:
+        INPUT_VERSION: ${{ inputs.version }}
+      run: |
+        V=$(node make.js "$INPUT_VERSION")
+        echo "RELEASE_VERSION=$V" >> $GITHUB_ENV
     # Create the release (and upload the zip) before the index is pushed, so
     # the published index never points to a release that does not exist yet.
     - uses: ncipollo/release-action@v1

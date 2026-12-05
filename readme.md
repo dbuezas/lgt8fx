@@ -40,11 +40,11 @@ Use a second LGT board with the bundled LarduinoISP sketch as programmer. The gu
 
 # PlatformIO
 
-Each release zip is also a PlatformIO platform, with the same core, the same build flags and the same version as the Arduino package. Put the release you want in `platformio.ini` (2.0.8 is the first one with PlatformIO support):
+Each release zip is also a PlatformIO platform, with the same core, the same build flags and the same version as the Arduino package. Put the release you want in `platformio.ini` (3.0.0 is the first one with PlatformIO support):
 
 ```ini
 [env:nano]
-platform = https://github.com/dbuezas/lgt8fx/releases/download/v2.0.8/lgt8f-2.0.8.zip
+platform = https://github.com/dbuezas/lgt8fx/releases/download/v3.0.0/lgt8f-3.0.0.zip
 board = LGT8F328P
 framework = arduino
 ```

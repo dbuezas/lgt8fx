@@ -7,9 +7,31 @@ const folder = "lgt8f";
 
 const json = JSON.parse(fs.readFileSync(package));
 const { platforms } = json.packages[0];
-const [major, minor, patch] = platforms[0].version.split(".");
+// The new version: the one given (`node make.js 3.0.0`; the workflow passes
+// its "version" input), else the last one with patch + 1.
+const parse = (v) => v.split(".").map(Number);
+const last = parse(platforms[0].version);
+const wanted = (process.argv[2] || "").trim();
+let newVersion;
+if (wanted) {
+  if (!/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(wanted)) {
+    throw new Error(`version must be MAJOR.MINOR.PATCH, got "${wanted}"`);
+  }
+  const v = parse(wanted);
+  const newer = v[0] - last[0] || v[1] - last[1] || v[2] - last[2];
+  if (newer <= 0) {
+    throw new Error(`${wanted} is not newer than ${platforms[0].version}`);
+  }
+  newVersion = wanted;
+} else {
+  newVersion = [last[0], last[1], last[2] + 1].join(".");
+}
 
-const newVersion = [major, minor, parseFloat(patch) + 1].join(".");
+// Never reuse a version that was released before (a deleted release keeps
+// installs out there, which would then look up to date).
+if (execSync(`git tag -l v${newVersion}`).toString().trim()) {
+  throw new Error(`tag v${newVersion} already exists`);
+}
 
 // platform.txt carries the same version as the board index (the IDE shows it).
 const platformTxt = `${folder}/platform.txt`;
