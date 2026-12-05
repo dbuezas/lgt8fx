@@ -32,7 +32,7 @@ On the 328P the core runs the watchdog from the 32 kHz RC oscillator, so its tim
 
 ## Through a programmer (no bootloader, or to burn one)
 
-Use a second LGT board with the bundled LarduinoISP sketch as programmer. The guide is in [LarduinoISP/readme.md](lgt8f/libraries/LarduinoISP/readme.md): wiring, how to burn the bootloader, and how to recover a board that does not answer any more.
+Use a second LGT board with the bundled ISP sketch as programmer (an ATmega328P Arduino works too). The guide is in [ISP/readme.md](lgt8f/libraries/ISP/readme.md): wiring, how to burn the bootloader, and how to recover a board that does not answer any more.
 
 - **The capacitor on the programmer's reset:** avrdude toggles DTR when it opens the port, and DTR resets the programmer board. A capacitor (e.g. 10 µF, minus side to `GND`) between the programmer's `RESET` and `GND` pins (as in the guide) keeps it running. Without it, the programmer restarts first: the upload may still work, about 2 s slower, or fail (#319).
 - **Some purple LQFP32 boards** may not work as programmers (seen with both CH9340C and CH340C USB chips). On some with a CH9340C, lifting pin 8 of that chip fixed it; on others it did not (#312). If your programmer gives `not in sync` or reads signature `0x000000`, try another board as programmer.
@@ -80,7 +80,7 @@ board_build.e2prom_kb = 0
 ; Factory bootloaders that need another upload speed
 upload_speed = 115200
 
-; Upload through a LarduinoISP programmer (erases the bootloader)
+; Upload through the ISP programmer (erases the bootloader)
 upload_protocol = stk500v1
 upload_speed = 115200
 upload_port = /dev/ttyUSB1
@@ -110,7 +110,7 @@ Tutorials and details about this board:
 - [ ] Computation Accelerator (page 52 of datasheet v1.0.4) [Work by others](https://www.avrfreaks.net/comment/2272366#comment-2272366)
 - [x] [SoftwareSerial at any clock speed](https://github.com/dbuezas/lgt8fx/pull/26). Updated implementation without timing tables by [#jg1uaa](https://github.com/jg1uaa)
 - [x] [2 to 6 high current 80ma IO pins](https://github.com/dbuezas/lgt8fx/issues/21#issuecomment-657020605) (thanks [#rokweom](https://github.com/rokweom))
-- [x] [328p Arduino ISP](./lgt8f/libraries/LarduinoISP/readme.md) (from [#brother-yan](https://github.com/brother-yan/LGTISP))
+- [x] [328p ISP programmer](./lgt8f/libraries/ISP/readme.md) (based on [#brother-yan](https://github.com/brother-yan/LGTISP)'s LGTISP)
 - [x] [SSOP20 328p Support](https://github.com/dbuezas/lgt8fx/pull/16) (by [#LaZsolt](https://github.com/LaZsolt))
 - [x] [Accurate delayMicroseconds](https://github.com/dbuezas/lgt8fx/issues/18) (by [#LaZsolt](https://github.com/LaZsolt))
 - [x] [Faster Analog Read](https://github.com/dbuezas/lgt8fx/pull/32) (by [#jayzakk](https://github.com/jayzakk))
@@ -138,13 +138,13 @@ start-up, and it is the default of the E2PROM library's `lgt_eeprom_init()`.
 
 The serial bootloader sits at 0x7400-0x77FF. With 2 KB or more, the E2PROM covers it and erases it
 as soon as the sketch writes to the E2PROM, so serial uploads stop working: upload with a programmer
-(Sketch > Upload Using Programmer, e.g. LarduinoISP), and burn the bootloader again to go back to
+(Sketch > Upload Using Programmer, e.g. the ISP sketch), and burn the bootloader again to go back to
 serial uploads. With "Off" the bootloader still takes its place, so the limit stays 29696 for serial
 uploads.
 
 On the 328P, the "bootloader at ..." options move the serial bootloader just below the E2PROM, so
 serial uploads keep working with any size. Burn the bootloader once (Tools > Burn Bootloader, with a
-programmer such as LarduinoISP) after picking one of them:
+programmer such as the ISP sketch) after picking one of them:
 
 | E2PROM | Bootloader at | Max sketch size | File |
 |---|---|---|---|
