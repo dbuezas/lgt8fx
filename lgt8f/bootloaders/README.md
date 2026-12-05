@@ -100,6 +100,26 @@ What it does not protect:
 - On the 88D and 88A the E2PROM is separate data flash, and it is not erased. On the 328D the
   E2PROM pages above the bootloader may survive. Those builds are not tested on a board.
 
+## Sketch and bootloader in one file (issue #346)
+
+To write a sketch and the bootloader at once with a programmer, use one `.hex` that holds both.
+The IDE's `*.with_bootloader.hex` does not work for this core (it held only the bootloader: both
+files have code at byte 0), so `boards.txt` turns it off. Instead:
+
+```
+python3 merge_with_bootloader.py sketch.ino.hex lgt8fx8p/optiboot_lgt8f328p.hex out.hex
+avrdude -patmega328p -cstk500v1 -P<port> -b115200 -e -Uflash:w:out.hex:i
+```
+
+Take `sketch.ino.hex` from the build folder ("Export Compiled Binary" in the IDE, or
+`arduino-cli compile --output-dir`), and the bootloader that matches the board and the E2PROM size.
+The script does what the bootloader does when it receives a sketch: byte 0 jumps to the bootloader,
+and the sketch's reset jump moves to vector 26 (byte 0x68), where the bootloader starts the sketch.
+
+`hello/hello_lgt8f328p_with_bootloader.hex` is a ready one for the 328P (32 MHz, 1 KB E2PROM): it
+blinks D13 and prints "Hello World" at 9600 baud (`hello/hello.ino`). Tested on a 328P board:
+written with a LarduinoISP programmer, it runs, and the bootloader then takes new sketches over USB.
+
 ## Building
 
 Use the avr-gcc 7.3 that the Arduino IDE installs (`arduino:avr-gcc` 7.3.0-atmel3.6.1-arduino7):
