@@ -321,3 +321,6 @@ https://tooomm.github.io/github-release-stats/?username=dbuezas&repository=lgt8f
 - [#wollewald](https://github.com/wollewald) for all the pinout diagrams 
 
 [!["Buy Me A Coffee"](https://www.buymeacoffee.com/assets/img/custom_images/orange_img.png)](https://www.buymeacoffee.com/dbuezas)
+## Star History
+
+[![Star History Chart](https://api.star-history.com/svg?repos=dbuezas/lgt8fx&type=Date)](https://star-history.com/#dbuezas/lgt8fx&Date)
