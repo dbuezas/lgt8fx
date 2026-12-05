@@ -8,14 +8,14 @@ Add the package to the arduino Boards Manager Urls:
   - Type `lgt8fx` in the search box
   - install lgt8fx
 
-Now the boards appear in the IDE. You can also select clock speeds, [upload speeds and generic boards with external cystal](./docs/arduino/readme.md).
+Now the boards appear in the IDE. You can also select clock speeds, [upload speeds and generic boards with external crystal](./docs/arduino/readme.md).
 
 <img src="./docs/arduino/boards_manager.png" alt="Boards Manager" width="550">
 <img src="./docs/arduino/variants.png" alt="Variants" width="550">
 <img src="./docs/arduino/clock.png" alt="Clock" width="550">
 <img src="./docs/arduino/clock-source.png" alt="External Clock" width="550">
 
-32Mhz is twice as fast as a conventional arduino nano! Actually _even faster_ as many operations take less clock cycles than in the atmega328p. Check out some [benchmarks](https://github.com/dbuezas/lgt8fx/discussions/77)
+32 MHz is twice as fast as a conventional arduino nano! Actually _even faster_ as many operations take fewer clock cycles than in the atmega328p. Check out some [benchmarks](https://github.com/dbuezas/lgt8fx/discussions/77)
 
 # Uploading
 
@@ -34,7 +34,7 @@ On the 328P the core runs the watchdog from the 32 kHz RC oscillator, so its tim
 
 Use a second LGT board with the bundled LarduinoISP sketch as programmer. The guide is in [LarduinoISP/readme.md](lgt8f/libraries/LarduinoISP/readme.md): wiring, how to burn the bootloader, and how to recover a board that does not answer any more.
 
-- **The capacitor on the programmer's reset:** avrdude toggles DTR when it opens the port, and DTR resets the programmer board. A capacitor (e.g. 10 µF) between the programmer's `RESET` and `VCC` pins (as in the guide) keeps it running. Without it, the upload usually still works, about 2 s slower, because the programmer restarts first (#319).
+- **The capacitor on the programmer's reset:** avrdude toggles DTR when it opens the port, and DTR resets the programmer board. A capacitor (e.g. 10 µF, minus side to `GND`) between the programmer's `RESET` and `GND` pins (as in the guide) keeps it running. Without it, the programmer restarts first: the upload may still work, about 2 s slower, or fail (#319).
 - **Some purple LQFP32 boards** may not work as programmers (seen with both CH9340C and CH340C USB chips). On some with a CH9340C, lifting pin 8 of that chip fixed it; on others it did not (#312). If your programmer gives `not in sync` or reads signature `0x000000`, try another board as programmer.
 - In my experience, loose jumper wires cause many failures: keep the wires short and firm.
 
@@ -101,8 +101,8 @@ Tutorials and details about this board:
 
 - [x] [Fast_IO update](./lgt8f/libraries/lgt328p/examples/lgt8fx8p_fastio/lgt8fx8p_fastio.ino)
 - [x] [In-menu external clock support](./docs/external-clock/readme.md) (by [#seisfeld](https://github.com/seisfeld))
-- [x] [In menu generic boards support with 1, 2, 4, 8, 12, 16 and 32 Mhz](./lgt8f/boards.txt)
-- [x] [Automatic prescaler setup](./lgt8f/cores/lgt8f/main.cpp#L128)
+- [x] [In menu generic boards support with 1, 2, 4, 8, 12, 16 and 32 MHz](./lgt8f/boards.txt)
+- [x] [Automatic prescaler setup](./lgt8f/cores/lgt8f/main.cpp#L251)
 - [x] [Digital Analog Converter](./lgt8f/libraries/lgt328p/examples/dac0_sinus/dac0_sinus.ino)
 - [x] [Voltage References](./lgt8f/libraries/lgt328p/examples/adc_i2v56/adc_i2v56.ino) INTERNAL1V024/INTERNAL2V048/INTERNAL4V096/DEFAULT/EXTERNAL (useful for example for analogRead or DAC analogWrite via analogReference(xxx));
 - [ ] Analog Comparator (page 224 of datasheet v1.0.4)
@@ -110,7 +110,7 @@ Tutorials and details about this board:
 - [ ] Computation Accelerator (page 52 of datasheet v1.0.4) [Work by others](https://www.avrfreaks.net/comment/2272366#comment-2272366)
 - [x] [SoftwareSerial at any clock speed](https://github.com/dbuezas/lgt8fx/pull/26). Updated implementation without timing tables by [#jg1uaa](https://github.com/jg1uaa)
 - [x] [2 to 6 high current 80ma IO pins](https://github.com/dbuezas/lgt8fx/issues/21#issuecomment-657020605) (thanks [#rokweom](https://github.com/rokweom))
-- [x] [328p Arduino ISP](https://github.com/dbuezas/lgt8fx/blob/master/lgt8f/libraries/LarduinoISP/readme.md) (from [#brother-yan](https://github.com/brother-yan/LGTISP))
+- [x] [328p Arduino ISP](./lgt8f/libraries/LarduinoISP/readme.md) (from [#brother-yan](https://github.com/brother-yan/LGTISP))
 - [x] [SSOP20 328p Support](https://github.com/dbuezas/lgt8fx/pull/16) (by [#LaZsolt](https://github.com/LaZsolt))
 - [x] [Accurate delayMicroseconds](https://github.com/dbuezas/lgt8fx/issues/18) (by [#LaZsolt](https://github.com/LaZsolt))
 - [x] [Faster Analog Read](https://github.com/dbuezas/lgt8fx/pull/32) (by [#jayzakk](https://github.com/jayzakk))
@@ -118,7 +118,7 @@ Tutorials and details about this board:
 - [x] [Enabled AREF pin as A10 analog input](https://github.com/dbuezas/lgt8fx/pull/36) (by [#jayzakk](https://github.com/jayzakk))
 - [x] [Power reduce register definitions](https://github.com/dbuezas/lgt8fx/pull/46) (by [#KooLru](https://github.com/KooLru))
 - [x] [Support for interrupts on all timers and comparators](https://github.com/dbuezas/lgt8fx/pull/40) (by [#jayzakk](https://github.com/jayzakk))
-- [x] [Arduino EEPROM API](https://github.com/dbuezas/lgt8fx/pull/64) (by [#SuperUserNameMan](https://github.com/SuperUserNameMan)
+- [x] [Arduino EEPROM API](https://github.com/dbuezas/lgt8fx/pull/64) (by [#SuperUserNameMan](https://github.com/SuperUserNameMan))
 - [x] E2PROM size menu (Tools > E2PROM size), see below
 - [ ] Lock bits. It seems this micro controller doesn't have flash lock bits.
 - [ ] V-USB (`VUsbKeyboard`, `VUsbMouse`, `VUsbDevice`, `usbdrv`): bundled, but untested on the LGT. Its assembly code counts ATmega328P cycles, and the LGT runs many instructions in fewer cycles, so the USB bit timing is most likely wrong. It only builds at 12 or 16 MHz, and V-USB needs a crystal at those clocks: pick External 12MHz or External 16MHz with divider 1 (internal 32 MHz /2 compiles, but the RC oscillator is not accurate enough).
@@ -173,12 +173,12 @@ Explore, configure and visualize timers for both atmega328p and lgt328p with thi
 
 # Differences to original core [Larduino_HSP v3.6c](https://github.com/Edragon/LGT/tree/master/1-LGT8F328/SDK/Arduino/HSP/HSP%20Patch%20File/Larduino_HSP_3.6c/Larduino_HSP_v3.6c)
 
-- Support 32 Mhz and other clock speeds
-- Selectable ADC resolution (Arduino compatibile default is 10 bits)
+- Support 32 MHz and other clock speeds
+- Selectable ADC resolution (Arduino compatible default is 10 bits)
 - Differential Amplifier API
 - Better Boards Menu
 - Installation via Board Manager Urls
-- SoftwareSerial @32Mhz
+- SoftwareSerial @32 MHz
 - FastIO ported from https://github.com/LGTMCU/Larduino_HSP
 
 # Power consumption @ 5v
@@ -268,11 +268,11 @@ Like these pinouts? [Make](./docs/boards/pinouts/README.md) more for other board
 
 # Docs & links
 
-- Check the [Wiki](https://github.com/dbuezas/lgt8fx/wiki) for more content by contribuitors
+- Check the [Wiki](https://github.com/dbuezas/lgt8fx/wiki) for more content by contributors
 - And you may also find something in the closed [Issues](https://github.com/dbuezas/lgt8fx/issues?utf8=%E2%9C%93&q=is%3Aissue)
 - Core is based on [Larduino_HSP v3.6c](https://github.com/Edragon/LGT/tree/master/1-LGT8F328/SDK/Arduino/HSP/HSP%20Patch%20File/Larduino_HSP_3.6c/Larduino_HSP_v3.6c) with fastIO backported from https://github.com/LGTMCU/Larduino_HSP
 - And inspired from Ralph Bacon's video: https://youtu.be/Myfeqrl3QP0 (Check his channel, he's uploaded a lot of great videos)
-- Great place to gather data about this boards: https://github.com/RalphBacon/LGT8F328P-Arduino-Clone-Chip-ATMega328P
+- Great place to gather data about these boards: https://github.com/RalphBacon/LGT8F328P-Arduino-Clone-Chip-ATMega328P
 - Datasheet [(Chinese) LGT8FX8P_databook_V1.04](./docs/LGT8FX8P_databook_v1.0.4.ch.pdf)
 - Datasheet [(English) LGT8FX8P_databook_V1.04](./docs/LGT8FX8P_databook_v1.0.4.en.pdf) thanks to [#metallurge](https://github.com/RalphBacon/LGT8F328P-Arduino-Clone-Chip-ATMega328P/issues/2#issuecomment-517952757)
 - Datasheet [(English) LGT8FX8P_databook_V1.05](https://github.com/watterott/LGT8F328P-Testing/raw/master/LGT8FX8P_databook_v1.0.5-English.pdf) By [Watterrott](https://github.com/watterott/LGT8F328P-Testing)
@@ -288,7 +288,7 @@ Like these pinouts? [Make](./docs/boards/pinouts/README.md) more for other board
   - Download link : http://www.lgtic.com/upload/tools/lgtsdk_builder/LGTSDK_Builder_latest.rar
 
 PS: Just want to say thanks for this git, helped me a lot!
-# Disclamer
+# Disclaimer
 
 I have no association with Arduino, Logic Green, Atmel or anything. I just wanted to have a convenient way to use these boards and get them to work without hacks at max speed
 
@@ -318,6 +318,6 @@ https://tooomm.github.io/github-release-stats/?username=dbuezas&repository=lgt8f
 - [#jg1uaa](https://github.com/jg1uaa) for the updated Software Serial without timing tables and missing methods
 - [#LaZsolt](https://github.com/LaZsolt) for adding SSOP20 lgt8f328p support and accurate delayMicroseconds
 - [#jayzakk](https://github.com/jayzakk) for fixing the ADC prescaler for faster analog reads
-- [#wollewald](https://github.com/wollewald) for all the pinout diagrms 
+- [#wollewald](https://github.com/wollewald) for all the pinout diagrams 
 
 [!["Buy Me A Coffee"](https://www.buymeacoffee.com/assets/img/custom_images/orange_img.png)](https://www.buymeacoffee.com/dbuezas)
