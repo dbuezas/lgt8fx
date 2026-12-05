@@ -1671,11 +1671,12 @@ void    LowPowerClass::powerExtStandby(period_t period, adc_t adc, bod_t bod, ti
 * =========     ===========
 * 1. period     Duration of low power mode (Other wake-up sources may wake it
 *               up earlier) :
-*               (a) SLEEP_128MS ~ 128 ms sleep
-*               (b) SLEEP_256MS ~ 256 ms sleep
-*               (c) SLEEP_512MS ~ 512 ms sleep
-*               (d) SLEEP_1S    ~ 2,5 s sleep
+*               (a) SLEEP_128MS ~ 165 ms sleep (SLEEP_64MS gives the same)
+*               (b) SLEEP_256MS ~ 323 ms sleep
+*               (c) SLEEP_512MS ~ 640 ms sleep
+*               (d) SLEEP_1S    ~ 2.5 s sleep (SLEEP_2S and longer give the same)
 *               (e) SLEEP_FOREVER - Sleep without waking up through LPRC
+*               (times measured on one LGT8F328P: the LPRC is not calibrated)
 *
 *******************************************************************************/
 #if defined (__LGT8FX8P__)
@@ -1683,6 +1684,9 @@ void    LowPowerClass::deepSleep2(period_t period)
 {
     if (period != SLEEP_FOREVER)
     {
+        // the LPRC timer has only 4 periods: SLEEP_128MS to SLEEP_1S
+        if (period < SLEEP_128MS) period = SLEEP_128MS;
+        if (period > SLEEP_1S) period = SLEEP_1S;
         DPS2_enable_with_timer(period-1);
     }
     else
