@@ -23,6 +23,8 @@
 */
 
 #define ARDUINO_MAIN
+// the real functions, not the inline ones of Arduino.h
+#define LGT_DIGITAL_OUT_OF_LINE
 #include "wiring_private.h"
 #include "pins_arduino.h"
 
@@ -185,7 +187,7 @@ static void turnOffPWM(uint8_t timer)
 	}
 }
 
-void digitalWrite(uint8_t pin, uint8_t val)
+void __lgt_digitalWrite(uint8_t pin, uint8_t val)
 {
 	uint8_t timer = digitalPinToTimer(pin);
 	uint8_t bit = digitalPinToBitMask(pin);
@@ -212,7 +214,7 @@ void digitalWrite(uint8_t pin, uint8_t val)
 	SREG = oldSREG;
 }
 
-int digitalRead(uint8_t pin)
+int __lgt_digitalRead(uint8_t pin)
 {
 	uint8_t timer = digitalPinToTimer(pin);
 	uint8_t bit = digitalPinToBitMask(pin);
@@ -227,6 +229,11 @@ int digitalRead(uint8_t pin)
 	if (*portInputRegister(port) & bit) return HIGH;
 	return LOW;
 }
+
+// digitalWrite and digitalRead as real symbols (function pointers, and
+// code built without Arduino.h's inline versions)
+void digitalWrite(uint8_t pin, uint8_t val) __attribute__((alias("__lgt_digitalWrite")));
+int digitalRead(uint8_t pin) __attribute__((alias("__lgt_digitalRead")));
 
 void digitalToggle(uint8_t pin)
 {
