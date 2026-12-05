@@ -15,11 +15,13 @@ jobs:
       with:
         fetch-depth: 0 # full history, for the rebase below
     - name: Build the zip and update the board index
+      id: make
       env:
         INPUT_VERSION: ${{ inputs.version }}
       run: |
         V=$(node make.js "$INPUT_VERSION")
         echo "RELEASE_VERSION=$V" >> $GITHUB_ENV
+        echo "version=$V" >> $GITHUB_OUTPUT
     # Create the release (and upload the zip) before the index is pushed, so
     # the published index never points to a release that does not exist yet.
     - uses: ncipollo/release-action@v1
@@ -43,3 +45,11 @@ jobs:
       with:
         commit_message: "Release v${{env.RELEASE_VERSION}}"
         file_pattern: package_lgt8fx_index.json lgt8f/platform.txt lgt8f/platform.json lgt8f/boards/*.json
+    outputs:
+      version: ${{ steps.make.outputs.version }}
+  platformio:
+    needs: build
+    uses: ./.github/workflows/platformio_publish.yaml
+    with:
+      version: ${{ needs.build.outputs.version }}
+    secrets: inherit

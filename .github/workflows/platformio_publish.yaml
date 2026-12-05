@@ -1,0 +1,38 @@
+name: Publish to the PlatformIO registry
+# Publishes a release's zip as the platform dbuezas/lgt8fx, so that
+# `platform = dbuezas/lgt8fx` works and it shows up in PlatformIO's search.
+# Runs after each release (from manual_release.yaml), or by hand for an
+# existing release. Needs the secret PLATFORMIO_AUTH_TOKEN (from
+# `pio account token`); without it, it does nothing.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Released version to publish, e.g. 3.2.0"
+        required: true
+  workflow_call:
+    inputs:
+      version:
+        required: true
+        type: string
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      PLATFORMIO_AUTH_TOKEN: ${{ secrets.PLATFORMIO_AUTH_TOKEN }}
+      VERSION: ${{ inputs.version }}
+    steps:
+    - name: Skip without a token
+      if: env.PLATFORMIO_AUTH_TOKEN == ''
+      run: echo "::notice::PLATFORMIO_AUTH_TOKEN is not set, so nothing was published."
+    - uses: actions/setup-python@v5
+      if: env.PLATFORMIO_AUTH_TOKEN != ''
+      with:
+        python-version: "3.12"
+    - name: Publish
+      if: env.PLATFORMIO_AUTH_TOKEN != ''
+      run: |
+        pip install -q platformio
+        curl -fsSL -o lgt8f.zip "https://github.com/${{ github.repository }}/releases/download/v$VERSION/lgt8f-$VERSION.zip"
+        unzip -q lgt8f.zip
+        pio pkg publish lgt8f --type platform --owner dbuezas --no-interactive --no-notify
