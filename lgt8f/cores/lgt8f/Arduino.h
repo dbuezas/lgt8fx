@@ -548,6 +548,18 @@ __inline__ void delayMicroseconds(double us)
 #undef _NOPSinCYCLE_
 #undef _SBnBR_
 
+// delayMicroseconds() takes a double so that a constant can be a fraction
+// (delayMicroseconds(0.5)). A variable is a whole number of us below 65536
+// (see above): cast it to 16 bits first, so a 32-bit variable does not go
+// through float code (about 300 bytes and 3-5 us more per call). In C++
+// integer overloads do this (below, outside extern "C"); C has no overloads,
+// so there a macro does it. __builtin_constant_p does not evaluate its
+// argument, so us is evaluated once.
+#ifndef __cplusplus
+#define delayMicroseconds(us) \
+	(__builtin_constant_p(us) ? delayMicroseconds(us) : delayMicroseconds((uint16_t)(us)))
+#endif
+
 // Get the bit location within the hardware port of the given virtual pin.
 // This comes from the pins_*.c file for the active board configuration.
 
@@ -632,6 +644,19 @@ extern const uint8_t PROGMEM port_to_PCMSK_PGM[];
 #endif
 
 #ifdef __cplusplus
+// See delayMicroseconds() above: an integer argument skips the double unless
+// it is a constant (constants keep the exact cycle count, any size).
+#define LGT_DELAYUS_INT(T) \
+	__attribute__((always_inline, unused)) inline void delayMicroseconds(T us) \
+	{ if (__builtin_constant_p(us)) delayMicroseconds((double)us); else delayMicroseconds((double)(uint16_t)us); }
+LGT_DELAYUS_INT(int)
+LGT_DELAYUS_INT(unsigned int)
+LGT_DELAYUS_INT(long)
+LGT_DELAYUS_INT(unsigned long)
+LGT_DELAYUS_INT(long long)
+LGT_DELAYUS_INT(unsigned long long)
+#undef LGT_DELAYUS_INT
+
 #include "WCharacter.h"
 #include "WString.h"
 #include "HardwareSerial.h"
