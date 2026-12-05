@@ -166,37 +166,40 @@ void setupUSB() { }
 
 void sysClock(uint8_t mode)
 {
+	uint8_t oldSREG = SREG;
+	cli();
 	if(mode == EXT_OSC) {
 		// set to right prescale
-		LGT_TIMED_WRITE(CLKPR, 0x01);
+		LGT_TIMED_WRITE_NOINT(CLKPR, 0x01);
 
 		asm volatile ("nop");
 		asm volatile ("nop");
 
 		// enable external crystal
-		LGT_TIMED_WRITE(PMCR, 0x97);
+		LGT_TIMED_WRITE_NOINT(PMCR, 0x97);
 
 		// waiting for crystal stable (about as long as the two old GPIOR0
 		// loops, ~4000 cycles, without using the sketch's GPIOR0)
 		_lgt8fx_delay_cycles(4096);
 
 		// switch to external crystal
-		LGT_TIMED_WRITE(PMCR, 0xb7);
+		LGT_TIMED_WRITE_NOINT(PMCR, 0xb7);
 
 		// waiting for crystal stable
 		_lgt8fx_delay_cycles(4096);
 		// set to right prescale
-		LGT_TIMED_WRITE(CLKPR, 0x00);
+		LGT_TIMED_WRITE_NOINT(CLKPR, 0x00);
 	} else if(mode == INT_OSC) {
 		// prescaler settings
-		LGT_TIMED_WRITE(CLKPR, 0x01);
+		LGT_TIMED_WRITE_NOINT(CLKPR, 0x01);
 
 		// switch to internal crystal
-		LGT_TIMED_WRITE(PMCR, PMCR & 0x9f);
+		LGT_TIMED_WRITE_NOINT(PMCR, PMCR & 0x9f);
 
 		// disable external crystal
-		LGT_TIMED_WRITE(PMCR, PMCR & 0xfb);
+		LGT_TIMED_WRITE_NOINT(PMCR, PMCR & 0xfb);
 	}
+	SREG = oldSREG;
 }	
         // In 328D, save of reference voltage1 calibration value
 uint8_t _VCAL_1_;
@@ -204,7 +207,7 @@ uint8_t _VCAL_1_;
 void lgt8fx8x_init()
 {
 #if defined(__LGT8F_SSOP20__)
-	LGT_TIMED_WRITE(PMXCR, PMXCR | 0x07);
+	LGT_TIMED_WRITE_NOINT(PMXCR, PMXCR | 0x07);
 #endif
 
 #if defined(__LGT8FX8E__)
@@ -212,7 +215,7 @@ void lgt8fx8x_init()
 	_VCAL_1_ = VCAL1;
 
 // E2PROM emulation: E2PROM_KB ("E2PROM size" menu; 0 = off)
-	LGT_TIMED_WRITE(ECCR, (E2PROM_KB ? 0x40 : 0x00) | LGT_E2PROM_ECS);
+	LGT_TIMED_WRITE_NOINT(ECCR, (E2PROM_KB ? 0x40 : 0x00) | LGT_E2PROM_ECS);
 
 // clock source settings
 #if !defined(CLOCK_SOURCE)
@@ -220,16 +223,16 @@ void lgt8fx8x_init()
 		// switch to external crystal
 		sysClock(EXT_OSC);
 	} else {
-		LGT_TIMED_WRITE(CLKPR, 0x01);
+		LGT_TIMED_WRITE_NOINT(CLKPR, 0x01);
 	}
 #endif // CLOCK_SOURCE
 #else
 	// enable 32KRC for WDT
-	LGT_TIMED_WRITE(PMCR, PMCR | 0x10);
+	LGT_TIMED_WRITE_NOINT(PMCR, PMCR | 0x10);
 
 #if !defined(CLOCK_SOURCE)
 	// clock scalar to 16MHz
-	LGT_TIMED_WRITE(CLKPR, 0x01);
+	LGT_TIMED_WRITE_NOINT(CLKPR, 0x01);
 #endif // CLOCK_SOURCE
 #endif
 }
@@ -253,23 +256,23 @@ void lgt8fx8x_clk_src()
 #define F_DIV	(F_OSC / F_CPU)
 #endif
     #if F_DIV <= 1
-        LGT_TIMED_WRITE(CLKPR, 0x00);
+        LGT_TIMED_WRITE_NOINT(CLKPR, 0x00);
     #elif F_DIV <= 2
-        LGT_TIMED_WRITE(CLKPR, 0x01);
+        LGT_TIMED_WRITE_NOINT(CLKPR, 0x01);
     #elif F_DIV <= 4
-        LGT_TIMED_WRITE(CLKPR, 0x02);
+        LGT_TIMED_WRITE_NOINT(CLKPR, 0x02);
     #elif F_DIV <= 8
-        LGT_TIMED_WRITE(CLKPR, 0x03);
+        LGT_TIMED_WRITE_NOINT(CLKPR, 0x03);
     #elif F_DIV <= 16
-        LGT_TIMED_WRITE(CLKPR, 0x04);
+        LGT_TIMED_WRITE_NOINT(CLKPR, 0x04);
     #elif F_DIV <= 32
-        LGT_TIMED_WRITE(CLKPR, 0x05);
+        LGT_TIMED_WRITE_NOINT(CLKPR, 0x05);
     #elif F_DIV <= 64
-        LGT_TIMED_WRITE(CLKPR, 0x06);
+        LGT_TIMED_WRITE_NOINT(CLKPR, 0x06);
     #elif F_DIV <= 128
-        LGT_TIMED_WRITE(CLKPR, 0x07);
+        LGT_TIMED_WRITE_NOINT(CLKPR, 0x07);
     #else
-        LGT_TIMED_WRITE(CLKPR, 0x08);
+        LGT_TIMED_WRITE_NOINT(CLKPR, 0x08);
     #endif
 #endif
 }
@@ -298,6 +301,10 @@ int main(void)
 {
 
 #if defined(__LGT8F__)
+	// Interrupts are off after a reset; make sure of it after a jump to 0
+	// too: the start-up code below writes the timed registers without
+	// saving SREG.
+	cli();
 	lgt8fx8x_init();
 	#if defined(CLOCK_SOURCE)
 	    lgt8fx8x_clk_src();
