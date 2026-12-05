@@ -39,6 +39,14 @@ Version Modified By Date     Comments
 #include "Arduino.h"
 #include "pins_arduino.h"
 
+// On the LGT the table has one entry, timer 2, so the code for the other
+// timers can never run: leave it out (about 350 bytes in a sketch with tone()).
+#if defined(__LGT8F__)
+#define TONE_TIMER(n) ((n) == 2)
+#else
+#define TONE_TIMER(n) 1
+#endif
+
 #if defined(__AVR_ATmega8__) || defined(__AVR_ATmega128__)
 #define TCCR2A TCCR2
 #define TCCR2B TCCR2
@@ -69,19 +77,19 @@ volatile long timer2_toggle_count;
 volatile uint8_t *timer2_pin_port;
 volatile uint8_t timer2_pin_mask;
 
-#if defined(TIMSK3)
+#if defined(TIMSK3) && TONE_TIMER(3)
 volatile long timer3_toggle_count;
 volatile uint8_t *timer3_pin_port;
 volatile uint8_t timer3_pin_mask;
 #endif
 
-#if defined(TIMSK4)
+#if defined(TIMSK4) && TONE_TIMER(4)
 volatile long timer4_toggle_count;
 volatile uint8_t *timer4_pin_port;
 volatile uint8_t timer4_pin_mask;
 #endif
 
-#if defined(TIMSK5)
+#if defined(TIMSK5) && TONE_TIMER(5)
 volatile long timer5_toggle_count;
 volatile uint8_t *timer5_pin_port;
 volatile uint8_t timer5_pin_mask;
@@ -153,7 +161,7 @@ static int8_t toneBegin(uint8_t _pin)
     // whereas 16 bit timers are set to either ck/1 or ck/64 prescalar
     switch (_timer)
     {
-      #if defined(TCCR0A) && defined(TCCR0B) && defined(WGM01)
+      #if defined(TCCR0A) && defined(TCCR0B) && defined(WGM01) && TONE_TIMER(0)
       case 0:
         // 8 bit timer
         TCCR0A = 0;
@@ -165,7 +173,7 @@ static int8_t toneBegin(uint8_t _pin)
         break;
       #endif
 
-      #if defined(TCCR1A) && defined(TCCR1B) && defined(WGM12)
+      #if defined(TCCR1A) && defined(TCCR1B) && defined(WGM12) && TONE_TIMER(1)
       case 1:
         // 16 bit timer
         TCCR1A = 0;
@@ -189,7 +197,7 @@ static int8_t toneBegin(uint8_t _pin)
         break;
       #endif
 
-      #if defined(TCCR3A) && defined(TCCR3B) &&  defined(TIMSK3)
+      #if defined(TCCR3A) && defined(TCCR3B) &&  defined(TIMSK3) && TONE_TIMER(3)
       case 3:
         // 16 bit timer
         TCCR3A = 0;
@@ -201,7 +209,7 @@ static int8_t toneBegin(uint8_t _pin)
         break;
       #endif
 
-      #if defined(TCCR4A) && defined(TCCR4B) &&  defined(TIMSK4)
+      #if defined(TCCR4A) && defined(TCCR4B) &&  defined(TIMSK4) && TONE_TIMER(4)
       case 4:
         // 16 bit timer
         TCCR4A = 0;
@@ -219,7 +227,7 @@ static int8_t toneBegin(uint8_t _pin)
         break;
       #endif
 
-      #if defined(TCCR5A) && defined(TCCR5B) &&  defined(TIMSK5)
+      #if defined(TCCR5A) && defined(TCCR5B) &&  defined(TIMSK5) && TONE_TIMER(5)
       case 5:
         // 16 bit timer
         TCCR5A = 0;
@@ -295,7 +303,7 @@ void tone(uint8_t _pin, unsigned int frequency, unsigned long duration)
         }
       }
 
-#if defined(TCCR0B)
+#if defined(TCCR0B) && TONE_TIMER(0)
       if (_timer == 0)
       {
         TCCR0B = (TCCR0B & 0b11111000) | prescalarbits;
@@ -326,19 +334,19 @@ void tone(uint8_t _pin, unsigned int frequency, unsigned long duration)
 
       if (_timer == 1)
       {
-#if defined(TCCR1B)
+#if defined(TCCR1B) && TONE_TIMER(1)
         TCCR1B = (TCCR1B & 0b11111000) | prescalarbits;
 #endif
       }
-#if defined(TCCR3B)
+#if defined(TCCR3B) && TONE_TIMER(3)
       else if (_timer == 3)
         TCCR3B = (TCCR3B & 0b11111000) | prescalarbits;
 #endif
-#if defined(TCCR4B)
+#if defined(TCCR4B) && TONE_TIMER(4)
       else if (_timer == 4)
         TCCR4B = (TCCR4B & 0b11111000) | prescalarbits;
 #endif
-#if defined(TCCR5B)
+#if defined(TCCR5B) && TONE_TIMER(5)
       else if (_timer == 5)
         TCCR5B = (TCCR5B & 0b11111000) | prescalarbits;
 #endif
@@ -362,7 +370,7 @@ void tone(uint8_t _pin, unsigned int frequency, unsigned long duration)
     switch (_timer)
     {
 
-#if defined(OCR0A) && defined(TIMSK0) && defined(OCIE0A)
+#if defined(OCR0A) && defined(TIMSK0) && defined(OCIE0A) && TONE_TIMER(0)
       case 0:
         OCR0A = ocr;
         timer0_toggle_count = toggle_count;
@@ -371,11 +379,11 @@ void tone(uint8_t _pin, unsigned int frequency, unsigned long duration)
 #endif
 
       case 1:
-#if defined(OCR1A) && defined(TIMSK1) && defined(OCIE1A)
+#if defined(OCR1A) && defined(TIMSK1) && defined(OCIE1A) && TONE_TIMER(1)
         OCR1A = ocr;
         timer1_toggle_count = toggle_count;
         bitWrite(TIMSK1, OCIE1A, 1);
-#elif defined(OCR1A) && defined(TIMSK) && defined(OCIE1A)
+#elif defined(OCR1A) && defined(TIMSK) && defined(OCIE1A) && TONE_TIMER(1)
         // this combination is for at least the ATmega32
         OCR1A = ocr;
         timer1_toggle_count = toggle_count;
@@ -391,7 +399,7 @@ void tone(uint8_t _pin, unsigned int frequency, unsigned long duration)
         break;
 #endif
 
-#if defined(OCR3A) && defined(TIMSK3) && defined(OCIE3A)
+#if defined(OCR3A) && defined(TIMSK3) && defined(OCIE3A) && TONE_TIMER(3)
       case 3:
         OCR3A = ocr;
         timer3_toggle_count = toggle_count;
@@ -399,7 +407,7 @@ void tone(uint8_t _pin, unsigned int frequency, unsigned long duration)
         break;
 #endif
 
-#if defined(OCR4A) && defined(TIMSK4) && defined(OCIE4A)
+#if defined(OCR4A) && defined(TIMSK4) && defined(OCIE4A) && TONE_TIMER(4)
       case 4:
         OCR4A = ocr;
         timer4_toggle_count = toggle_count;
@@ -407,7 +415,7 @@ void tone(uint8_t _pin, unsigned int frequency, unsigned long duration)
         break;
 #endif
 
-#if defined(OCR5A) && defined(TIMSK5) && defined(OCIE5A)
+#if defined(OCR5A) && defined(TIMSK5) && defined(OCIE5A) && TONE_TIMER(5)
       case 5:
         OCR5A = ocr;
         timer5_toggle_count = toggle_count;
@@ -428,14 +436,14 @@ void disableTimer(uint8_t _timer)
   switch (_timer)
   {
     case 0:
-      #if defined(TIMSK0)
+      #if defined(TIMSK0) && TONE_TIMER(0)
         TIMSK0 = 0;
       #elif defined(TIMSK)
         TIMSK = 0; // atmega32
       #endif
       break;
 
-#if defined(TIMSK1) && defined(OCIE1A)
+#if defined(TIMSK1) && defined(OCIE1A) && TONE_TIMER(1)
     case 1:
       bitWrite(TIMSK1, OCIE1A, 0);
       break;
@@ -456,19 +464,19 @@ void disableTimer(uint8_t _timer)
       #endif
       break;
 
-#if defined(TIMSK3) && defined(OCIE3A)
+#if defined(TIMSK3) && defined(OCIE3A) && TONE_TIMER(3)
     case 3:
       bitWrite(TIMSK3, OCIE3A, 0);
       break;
 #endif
 
-#if defined(TIMSK4) && defined(OCIE4A)
+#if defined(TIMSK4) && defined(OCIE4A) && TONE_TIMER(4)
     case 4:
       bitWrite(TIMSK4, OCIE4A, 0);
       break;
 #endif
 
-#if defined(TIMSK5) && defined(OCIE5A)
+#if defined(TIMSK5) && defined(OCIE5A) && TONE_TIMER(5)
     case 5:
       bitWrite(TIMSK5, OCIE5A, 0);
       break;
