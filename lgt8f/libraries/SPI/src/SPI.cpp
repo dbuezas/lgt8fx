@@ -28,6 +28,16 @@ void SPIClass::begin()
   uint8_t sreg = SREG;
   noInterrupts(); // Protect from a scheduler and prevent transactionBegin
   if (!initialized) {
+#if defined(__LGT8F__) && PIN_SPI_SS >= 8 && PIN_SPI_SS <= 13 && PIN_SPI_SCK == 13 && PIN_SPI_MOSI == 11
+    // The SPI pins are on port B (D8-D13 = PB0-PB5): set them directly,
+    // without the pin tables of pinMode() and digitalWrite().
+    const uint8_t ss = _BV(PIN_SPI_SS - 8);
+    if (!(DDRB & ss))
+      PORTB |= ss;	// SS high (pull-up) before it becomes an output
+    DDRB |= ss;		// SS must stay an output, or SPI drops to slave mode
+    SPCR |= _BV(MSTR) | _BV(SPE);
+    DDRB |= _BV(PIN_SPI_SCK - 8) | _BV(PIN_SPI_MOSI - 8);	// after SPE, see below
+#else
     // Set SS to high so a connected chip will be "deselected" by default
     uint8_t port = digitalPinToPort(SS);
     uint8_t bit = digitalPinToBitMask(SS);
@@ -58,6 +68,7 @@ void SPIClass::begin()
     // http://code.google.com/p/arduino/issues/detail?id=888
     pinMode(SCK, OUTPUT);
     pinMode(MOSI, OUTPUT);
+#endif
   }
   initialized++; // reference count
   SREG = sreg;
