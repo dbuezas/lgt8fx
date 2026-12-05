@@ -10,7 +10,7 @@
   "engines": {
     "platformio": "^6"
   },
-  "version": "3.2.0",
+  "version": "3.2.1",
   "frameworks": {
     "arduino": {
       "script": "builder/frameworks/arduino.py"
