@@ -583,13 +583,20 @@ extern const uint8_t PROGMEM port_to_PCMSK_PGM[];
 
 #define NOT_AN_INTERRUPT -1
 
+// Port numbers of the pin tables (always defined; PB... only with ARDUINO_MAIN)
+#define LGT_PB 2
+#define LGT_PC 3
+#define LGT_PD 4
+#define LGT_PE 5
+#define LGT_PF 6
+
 #ifdef ARDUINO_MAIN
 #define PA 1
-#define PB 2
-#define PC 3
-#define PD 4
-#define PE 5
-#define PF 6
+#define PB LGT_PB
+#define PC LGT_PC
+#define PD LGT_PD
+#define PE LGT_PE
+#define PF LGT_PF
 #define PG 7
 #define PH 8
 #define PJ 10
@@ -653,6 +660,92 @@ long map(long, long, long, long, long);
 #endif
 
 #include "pins_arduino.h"
+
+// digitalWrite() and digitalRead() with a constant pin that has no PWM or DAC
+// (its timer entry is NOT_ON_TIMER) become one instruction (sbi/cbi/sbic) when
+// the port is in the I/O space, or an interrupt-safe read-modify-write when it
+// is not (port E on the 328D). Other calls go to the functions in
+// wiring_digital.c, which also turn PWM off first. The constant tables come
+// from the same lists as the PROGMEM ones (pins_arduino.h); gcc folds the
+// lookups, so they take no flash or RAM.
+#ifdef __cplusplus
+extern "C" {
+#endif
+void __lgt_digitalWrite(uint8_t pin, uint8_t val);
+int __lgt_digitalRead(uint8_t pin);
+// C++ only (sketches, libraries): C forbids an extern inline function to use
+// the static tables. The core's C files call the functions.
+#if defined(__cplusplus) && !defined(LGT_DIGITAL_OUT_OF_LINE)
+static const uint8_t _lgt_pin_port_c[] __attribute__((unused)) = { LGT_PIN_PORTS };
+static const uint8_t _lgt_pin_bit_c[] __attribute__((unused)) = { LGT_PIN_BITS };
+static const uint8_t _lgt_pin_timer_c[] __attribute__((unused)) = { LGT_PIN_TIMERS };
+
+static inline __attribute__((always_inline))
+volatile uint8_t *_lgt_port_reg(uint8_t port, uint8_t input)
+{
+	switch (port) {
+	case LGT_PB: return input ? &PINB : &PORTB;
+	case LGT_PC: return input ? &PINC : &PORTC;
+	case LGT_PD: return input ? &PIND : &PORTD;
+#if defined(__LGT8FX8E__) || defined(__LGT8FX8P__)
+	case LGT_PE: return input ? &PINE : &PORTE;
+#endif
+#if defined(__LGT8FX8P48__)
+	case LGT_PF: return input ? &PINF : &PORTF;
+#endif
+	}
+	return 0;
+}
+
+#define _LGT_PIN_FAST(p) (__builtin_constant_p(p) && (p) < NUM_DIGITAL_PINS && \
+	_lgt_pin_timer_c[(p) < NUM_DIGITAL_PINS ? (p) : 0] == NOT_ON_TIMER)
+
+extern inline __attribute__((gnu_inline, always_inline))
+void digitalWrite(uint8_t pin, uint8_t val)
+{
+	if (_LGT_PIN_FAST(pin)) {
+		volatile uint8_t *r = _lgt_port_reg(_lgt_pin_port_c[pin], 0);
+		uint8_t bit = _lgt_pin_bit_c[pin];
+		// sbi/cbi in asm: one instruction, so it is atomic. "*r |= bit" is
+		// not always folded into it (-Og), and a plain read-modify-write
+		// could undo a write by an interrupt. If gcc does not know the address
+		// and bit here, or the port is outside the I/O space, use cli instead.
+		// (the address goes through an integer: __builtin_constant_p of a
+		// pointer cast is always 0)
+		uint16_t a = (uint16_t)r;
+		if (__builtin_constant_p(a) && __builtin_constant_p(bit) && a < 0x40) {
+			if (val == LOW)
+				__asm__ __volatile__ ("cbi %0, %1" :: "I" (a - __SFR_OFFSET), "I" (__builtin_ctz(bit)) : "memory");
+			else
+				__asm__ __volatile__ ("sbi %0, %1" :: "I" (a - __SFR_OFFSET), "I" (__builtin_ctz(bit)) : "memory");
+		} else {
+			uint8_t s = SREG;
+			cli();
+			if (val == LOW) *r &= ~bit; else *r |= bit;
+			SREG = s;
+		}
+	} else {
+		__lgt_digitalWrite(pin, val);
+	}
+}
+
+extern inline __attribute__((gnu_inline, always_inline))
+int digitalRead(uint8_t pin)
+{
+	if (_LGT_PIN_FAST(pin)) {
+		// wait for the input latch: right after an sbi/cbi on the same pin,
+		// PINx still shows the old level. On an LGT8F328P at 32 MHz it took
+		// 2 cycles (1 nop was not enough). The real functions are slower
+		// than that anyway, so this keeps write-then-read the same.
+		__asm__ __volatile__ ("nop\n\tnop");
+		return (*_lgt_port_reg(_lgt_pin_port_c[pin], 1) & _lgt_pin_bit_c[pin]) ? HIGH : LOW;
+	}
+	return __lgt_digitalRead(pin);
+}
+#endif // LGT_DIGITAL_OUT_OF_LINE
+#ifdef __cplusplus
+} // extern "C"
+#endif
 
 #if defined(__LGT8FX8E__) || defined(__LGT8FX8P__)
 #include "fastio_digital.h"

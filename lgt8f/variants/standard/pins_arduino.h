@@ -297,6 +297,74 @@ LGT_DEPRECATED_PIN(F7, PIN_PF7)
 
 #define digitalPinToInterrupt(p)  ((p) == 2 ? 0 : ((p) == 3 ? 1 : NOT_AN_INTERRUPT))
 
+// The pin tables, written once: the PROGMEM tables below (ARDUINO_MAIN) and
+// the compile-time copies that digitalWrite()/digitalRead() use for constant
+// pins (Arduino.h) both come from these lists. One entry per pin.
+#define LGT_PIN_PORTS_BASE \
+	LGT_PD, LGT_PD, LGT_PD, LGT_PD, LGT_PD, LGT_PD, LGT_PD, LGT_PD,	/* 0-7: D0-D7 */ \
+	LGT_PB, LGT_PB, LGT_PB, LGT_PB, LGT_PB, LGT_PB,		/* 8-13: B0-B5 */ \
+	LGT_PC, LGT_PC, LGT_PC, LGT_PC, LGT_PC, LGT_PC		/* 14-19: C0-C5 */
+#define LGT_PIN_BITS_BASE \
+	_BV(0), _BV(1), _BV(2), _BV(3), _BV(4), _BV(5), _BV(6), _BV(7), \
+	_BV(0), _BV(1), _BV(2), _BV(3), _BV(4), _BV(5), \
+	_BV(0), _BV(1), _BV(2), _BV(3), _BV(4), _BV(5)
+#if ( defined(__LGT8FX8E__) || defined(__LGT8FX8P__) ) && !defined(__LGT8FX8P48__)
+#define LGT_PIN_TIMERS_1_2	TIMER3A, TIMER3B	/* 1, 2: D1, D2 */
+#else
+#define LGT_PIN_TIMERS_1_2	NOT_ON_TIMER, NOT_ON_TIMER
+#endif
+#if defined(__LGT8FX8E__) || defined(__LGT8FX8P__)
+#define LGT_PIN_TIMER_4		LGTDAO0			/* 4: D4, DAC0 */
+#else
+#define LGT_PIN_TIMER_4		NOT_ON_TIMER
+#endif
+#define LGT_PIN_TIMERS_BASE \
+	NOT_ON_TIMER, LGT_PIN_TIMERS_1_2, TIMER2B, LGT_PIN_TIMER_4, \
+	TIMER0B, TIMER0A, NOT_ON_TIMER,			/* 0-7 */ \
+	NOT_ON_TIMER, TIMER1A, TIMER1B, TIMER2A, \
+	NOT_ON_TIMER, NOT_ON_TIMER,			/* 8-13 */ \
+	NOT_ON_TIMER, NOT_ON_TIMER, NOT_ON_TIMER, \
+	NOT_ON_TIMER, NOT_ON_TIMER, NOT_ON_TIMER	/* 14-19 */
+#if defined(__LGT8FX8P48__)
+#define LGT_PIN_PORTS	LGT_PIN_PORTS_BASE, \
+	LGT_PE, LGT_PE,				/* 20-21: E1, E3 */ \
+	LGT_PB, LGT_PC, LGT_PF, LGT_PE, LGT_PE, LGT_PB, LGT_PC,	/* 22-28: B6, C7, F0, E6, E7, B7, C6 */ \
+	LGT_PE, LGT_PE, LGT_PE, LGT_PE,			/* 29-32: E0, E2, E4, E5 */ \
+	LGT_PF, LGT_PF, LGT_PF, LGT_PF, LGT_PF, LGT_PF, LGT_PF	/* 33-39: F1-F7 */
+#define LGT_PIN_BITS	LGT_PIN_BITS_BASE, \
+	_BV(1), _BV(3), \
+	_BV(6), _BV(7), _BV(0), _BV(6), _BV(7), _BV(7), _BV(6), \
+	_BV(0), _BV(2), _BV(4), _BV(5), \
+	_BV(1), _BV(2), _BV(3), _BV(4), _BV(5), _BV(6), _BV(7)
+#define LGT_PIN_TIMERS	LGT_PIN_TIMERS_BASE, \
+	NOT_ON_TIMER, NOT_ON_TIMER,			/* 20-21 */ \
+	NOT_ON_TIMER, NOT_ON_TIMER, NOT_ON_TIMER, NOT_ON_TIMER, \
+	NOT_ON_TIMER, NOT_ON_TIMER, NOT_ON_TIMER,	/* 22-28 */ \
+	NOT_ON_TIMER, NOT_ON_TIMER, NOT_ON_TIMER, NOT_ON_TIMER, /* 29-32 */ \
+	TIMER3A, TIMER3B, TIMER3C,			/* 33-35: F1-F3 */ \
+	NOT_ON_TIMER, NOT_ON_TIMER, NOT_ON_TIMER, NOT_ON_TIMER /* 36-39 */
+#elif defined(__LGT8FX8E__) || defined(__LGT8FX8P__)
+#if defined(__LGT8FX8E__)
+#define LGT_PIN_TIMER_22	LGTDAO1			/* 22: E0, DAC1 */
+#else
+#define LGT_PIN_TIMER_22	NOT_ON_TIMER
+#endif
+#define LGT_PIN_PORTS	LGT_PIN_PORTS_BASE, \
+	LGT_PE, LGT_PE,				/* 20-21: E1, E3 */ \
+	LGT_PE, LGT_PE, LGT_PE, LGT_PE, LGT_PE, LGT_PC		/* 22-27: E0, E2, E4, E6, E5, C6 */
+#define LGT_PIN_BITS	LGT_PIN_BITS_BASE, \
+	_BV(1), _BV(3), \
+	_BV(0), _BV(2), _BV(4), _BV(6), _BV(5), _BV(6)
+#define LGT_PIN_TIMERS	LGT_PIN_TIMERS_BASE, \
+	NOT_ON_TIMER, NOT_ON_TIMER,			/* 20-21 */ \
+	LGT_PIN_TIMER_22, NOT_ON_TIMER, NOT_ON_TIMER, \
+	NOT_ON_TIMER, NOT_ON_TIMER, NOT_ON_TIMER	/* 22-27 */
+#else
+#define LGT_PIN_PORTS	LGT_PIN_PORTS_BASE
+#define LGT_PIN_BITS	LGT_PIN_BITS_BASE
+#define LGT_PIN_TIMERS	LGT_PIN_TIMERS_BASE
+#endif
+
 #ifdef ARDUINO_MAIN
 
 // On the Arduino board, digital pins are also used
@@ -370,113 +438,9 @@ const uint16_t PROGMEM port_to_input_PGM[] = {
 #endif
 };
 
-const uint8_t PROGMEM digital_pin_to_port_PGM[] = {
-	PD, /* 0 */
-	PD,
-	PD,
-	PD,
-	PD,
-	PD,
-	PD,
-	PD,
-	PB, /* 8 */
-	PB,
-	PB,
-	PB,
-	PB,
-	PB,
-	PC, /* 14 */
-	PC,
-	PC,
-	PC,
-	PC,
-	PC,
-#if defined(__LGT8FX8E__) || defined(__LGT8FX8P__)
-	PE, /* 20 */
-	PE, /* 21 */
-#if defined(__LGT8FX8P48__)
-	PB, /* 22 */
-	PC, /* 23 */
-	PF, /* 24 */
-	PE, /* 25 */
-	PE, /* 26 */
-	PB, /* 27 */
-	PC, /* 28 */
-	PE, /* 29 */
-	PE, /* 30 */
-	PE, /* 31 */
-	PE, /* 32 */
-	PF, /* 33 */
-	PF, /* 34 */
-	PF, /* 35 */
-	PF, /* 36 */
-	PF, /* 37 */
-	PF, /* 38 */
-	PF, /* 39 */
-#else
-	PE, /* 22 */
-	PE, /* 23 */
-	PE, /* 24 */
-	PE, /* 25 */
-	PE, /* 26 */
-	PC, /* 27 */
-#endif
-#endif
-};
+const uint8_t PROGMEM digital_pin_to_port_PGM[] = { LGT_PIN_PORTS };
 
-const uint8_t PROGMEM digital_pin_to_bit_mask_PGM[] = {
-	_BV(0), /* 0, port D */
-	_BV(1),
-	_BV(2),
-	_BV(3),
-	_BV(4),
-	_BV(5),
-	_BV(6),
-	_BV(7),
-	_BV(0), /* 8, port B */
-	_BV(1),
-	_BV(2),
-	_BV(3),
-	_BV(4),
-	_BV(5),
-	_BV(0), /* 14, port C */
-	_BV(1),
-	_BV(2),
-	_BV(3),
-	_BV(4),
-	_BV(5),
-#if defined(__LGT8FX8E__) || defined(__LGT8FX8P__)
-	_BV(1), /* 20, port E1 */
-	_BV(3), /* 21, port E3 */
-#if defined(__LGT8FX8P48__)
-	_BV(6), /* 22, port B6 */
-	_BV(7), /* 23, port C7 */
-	_BV(0), /* 24, port F0 */ 
-	_BV(6), /* 25, port E6 */
-	_BV(7), /* 26, port E7 */
-	_BV(7), /* 27, port B7 */
-	_BV(6), /* 28, port C6 */
-	_BV(0), /* 29, port E0 */
-	_BV(2), /* 30, port E2 */
-	_BV(4), /* 31, port E4 */
-	_BV(5), /* 32, port E5 */
-	_BV(1), /* 33, port F1 */
-	_BV(2), /* 34, port F2 */
-	_BV(3), /* 35, port F3 */
-	_BV(4), /* 36, port F4 */
-	_BV(5), /* 37, port F5 */
-	_BV(6), /* 38, port F6 */
-	_BV(7), /* 39, port F7 */
-#else
-	_BV(0), /* 22, port E0 */
-	_BV(2), /* 23, port E2 */ 
-	_BV(4), /* 24, port E4 */
-	_BV(6), /* 25, port E6 */
-	_BV(5), /* 26, port E5 */
-	_BV(6), /* 27, port C6 */
-#endif
-#endif
-};
+const uint8_t PROGMEM digital_pin_to_bit_mask_PGM[] = { LGT_PIN_BITS };
 
 #if defined(__LGT8FX8P__)
 const uint8_t PROGMEM port_to_PCMSK_PGM[] = { 0, 0, 0xFF & (uint16_t)&PCMSK0, 0xFF & (uint16_t)&PCMSK1, 0xFF & (uint16_t)&PCMSK2, 0xFF & (uint16_t)&PCMSK3, 0xFF & (uint16_t)&PCMSK4 };
@@ -484,87 +448,7 @@ const uint8_t PROGMEM port_to_PCMSK_PGM[] = { 0, 0, 0xFF & (uint16_t)&PCMSK0, 0x
 const uint8_t PROGMEM port_to_PCMSK_PGM[] = { 0, 0, 0xFF & (uint16_t)&PCMSK0, 0xFF & (uint16_t)&PCMSK1, 0xFF & (uint16_t)&PCMSK2, 0xFF & (uint16_t)&PCMSK3 };
 #endif
 
-const uint8_t PROGMEM digital_pin_to_timer_PGM[] = {
-	NOT_ON_TIMER, /* 0 - port D0 */
-#if ( defined(__LGT8FX8E__) || defined(__LGT8FX8P__) ) && !defined(__LGT8FX8P48__)
-	TIMER3A,      /* 1 - port D1 */
-	TIMER3B,      /* 2 - port D2 */
-#else
-	NOT_ON_TIMER, /* 1 - port D1 */
-	NOT_ON_TIMER, /* 2 - port D2 */
-#endif
-	// on the ATmega168, digital pin 3 has hardware pwm
-#if defined(__AVR_ATmega8__)
-	NOT_ON_TIMER, /* 3 - port D3 */
-#else
-	TIMER2B,      /* 3 - port D3 */
-#endif
-#if defined(__LGT8FX8E__) || defined(__LGT8FX8P__)
-	LGTDAO0,      /* 4 - port D4 */
-#else
-	NOT_ON_TIMER, /* 4 - port D4 */
-#endif
-	// on the ATmega168, digital pins 5 and 6 have hardware pwm
-#if defined(__AVR_ATmega8__)
-	NOT_ON_TIMER, /* 5 - port D5 */
-	NOT_ON_TIMER, /* 6 - port D6 */
-#else
-	TIMER0B,      /* 5 - port D5 */
-	TIMER0A,      /* 6 - port D6 */
-#endif
-	NOT_ON_TIMER, /* 7 - port D7 */
-	NOT_ON_TIMER, /* 8 - port B0 */ 
-	TIMER1A,      /* 9 - port B1 */
-	TIMER1B,      /* 10- port B2 */
-#if defined(__AVR_ATmega8__)
-	TIMER2,       /* 11- port B3 */
-#else
-	TIMER2A,      /* 11- port B3 */
-#endif
-	NOT_ON_TIMER, /* 12- port B4 */
-	NOT_ON_TIMER, /* 13- port B5 */
-	NOT_ON_TIMER, /* 14- port C0 */
-	NOT_ON_TIMER, /* 15- port C1 */
-	NOT_ON_TIMER, /* 16- port C2 */
-	NOT_ON_TIMER, /* 17- port C3 */
-	NOT_ON_TIMER, /* 18- port C4 */
-	NOT_ON_TIMER, /* 19- port C5 */
-#if defined(__LGT8FX8E__) || defined(__LGT8FX8P__)
-	NOT_ON_TIMER, /* 20- port E1 */
-	NOT_ON_TIMER, /* 21- port E3 */
-#if defined(__LGT8FX8P48__)
-	NOT_ON_TIMER, /* 22- port B6 */
-	NOT_ON_TIMER, /* 23- port C7 */
-	NOT_ON_TIMER, /* 24- port F0 */
-	NOT_ON_TIMER, /* 25- port E6 */
-	NOT_ON_TIMER, /* 26- port E7 */
-	NOT_ON_TIMER, /* 27- port B7 */
-	NOT_ON_TIMER, /* 28- port C6 */
-	NOT_ON_TIMER, /* 29- port E0 */
-	NOT_ON_TIMER, /* 30- port E2 */
-	NOT_ON_TIMER, /* 31- port E4 */
-	NOT_ON_TIMER, /* 32- port E5 */
-	TIMER3A,      /* 33- port F1 */
-	TIMER3B,      /* 34- port F2 */
-	TIMER3C,      /* 35- port F3 */
-	NOT_ON_TIMER, /* 36- port F4 */
-	NOT_ON_TIMER, /* 37- port F5 */
-	NOT_ON_TIMER, /* 38- port F6 */
-	NOT_ON_TIMER, /* 39- port F7 */
-#else
-#if defined(__LGT8FX8E__)
-	LGTDAO1,      /* 22- port E0 */
-#else
-	NOT_ON_TIMER, /* 22- port E0 */
-#endif
-	NOT_ON_TIMER, /* 23- port E2 */
-	NOT_ON_TIMER, /* 24- port E4 */
-	NOT_ON_TIMER, /* 25- port E6 */
-	NOT_ON_TIMER, /* 26- port E5 */
-	NOT_ON_TIMER, /* 27- port C6 */
-#endif
-#endif
-};
+const uint8_t PROGMEM digital_pin_to_timer_PGM[] = { LGT_PIN_TIMERS };
 
 // Every pin table must have one entry per pin (compile error otherwise).
 typedef char lgt_check_pin_tables[
