@@ -64,6 +64,24 @@ __attribute__((noinline)) void __lgt_pinMode(uint8_t pin, uint8_t mode)
 
 	if (port == NOT_A_PIN) return;
 
+#if defined(__LGT8FX8P__) && !defined(__LGT8FX8P48__)
+	// On the QFP32 and SSOP20, analogWrite(1 or 2) drives the pin from PF1/PF2
+	// (timer 3) with PD1/PD2 as input. OUTPUT keeps the PWM running, as on an
+	// ATmega (and analogWrite calls pinMode(OUTPUT) each time): PD1/PD2 must
+	// not drive the pin too. Any other mode gives the pin back to PD1/PD2.
+	if (pin == 1 || pin == 2) {
+		uint8_t fbit = pin == 1 ? _BV(DDF1) : _BV(DDF2);
+		if (DDRF & fbit) {
+			if (mode == OUTPUT) return;
+			uint8_t oldSREG = SREG;
+			cli();
+			TCCR3A &= pin == 1 ? ~_BV(COM3A1) : ~_BV(COM3B1);
+			DDRF &= ~fbit;
+			SREG = oldSREG;
+		}
+	}
+#endif
+
 	// JWS: can I let the optimizer do this?
 	reg = portModeRegister(port);
 	out = portOutputRegister(port);
