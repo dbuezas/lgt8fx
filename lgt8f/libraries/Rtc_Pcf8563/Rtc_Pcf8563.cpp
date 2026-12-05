@@ -265,7 +265,7 @@ void Rtc_Pcf8563::setAlarm(byte min, byte hour, byte day, byte weekday)
 {
     getDateTime();  // operate on current values
     if (min <99) {
-        min = constrain(min, 0, 59);
+        if (min > 59) min = 59;	// byte: never below 0
         min = decToBcd(min);
         min &= ~RTCC_ALARM;
     } else {
@@ -273,7 +273,7 @@ void Rtc_Pcf8563::setAlarm(byte min, byte hour, byte day, byte weekday)
     }
 
     if (hour <99) {
-        hour = constrain(hour, 0, 23);
+        if (hour > 23) hour = 23;	// byte: never below 0
         hour = decToBcd(hour);
         hour &= ~RTCC_ALARM;
     } else {
@@ -288,7 +288,7 @@ void Rtc_Pcf8563::setAlarm(byte min, byte hour, byte day, byte weekday)
     }
 
     if (weekday <99) {
-        weekday = constrain(weekday, 0, 6);
+        if (weekday > 6) weekday = 6;	// byte: never below 0
         weekday = decToBcd(weekday);
         weekday &= ~RTCC_ALARM;
     } else {
