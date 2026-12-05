@@ -28,6 +28,8 @@ Select the port and click Upload, as with any Arduino. If the upload fails with 
 
 After a watchdog reset, the core turns the watchdog off before `setup()`, so a sketch that uses the watchdog can still be replaced by a normal upload.
 
+On the 328P the core runs the watchdog from the 32 kHz RC oscillator, so its times are 4 times those of an ATmega: `wdt_enable(WDTO_15MS)` gives about 64 ms, `WDTO_1S` 4 s, `WDTO_8S` 32 s (datasheet, WDTCSR table; I measured the 64 ms on a 328P). The `SLEEP_*` periods of the lgt_LowPower library already use the real times.
+
 ## Through a programmer (no bootloader, or to burn one)
 
 Use a second LGT board with the bundled LarduinoISP sketch as programmer. The guide is in [LarduinoISP/readme.md](lgt8f/libraries/LarduinoISP/readme.md): wiring, how to burn the bootloader, and how to recover a board that does not answer any more.
