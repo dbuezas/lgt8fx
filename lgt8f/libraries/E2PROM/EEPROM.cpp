@@ -244,9 +244,22 @@ void lgt_eeprom_write_block( uint8_t *pbuf, uint16_t address, uint16_t len )
 #endif
 
 #if defined(__LGT8FX8P__) 
+	// The 32-bit accesses use real addresses. The chip reads and writes the
+	// whole word at address & ~3, so check that word: it must be inside the
+	// E2PROM, and a write must not touch the last 4 bytes of a 1 KB page,
+	// which hold the page flags (as for lgt_eeprom_write_byte).
+	static bool lgt_eeprom_word_ok( uint16_t address, bool write )
+	{
+		address &= ~3;
+		return lgt_eeprom_checked_address( address, true, write ) != 0xFFFF
+		    && lgt_eeprom_checked_address( address + 3, true, write ) != 0xFFFF;
+	}
+
 	uint32_t lgt_eeprom_read32( uint16_t address )
 	{
 		uint32_t dwTmp;
+
+		if ( !lgt_eeprom_word_ok( address, false ) ) return 0;
 
 		 EEARL = address & 0xff;
 		 EEARH = (address >> 8);
@@ -267,6 +280,8 @@ void lgt_eeprom_write_block( uint8_t *pbuf, uint16_t address, uint16_t len )
 
 	void lgt_eeprom_write32( uint16_t address, uint32_t value )
 	{
+		if ( !lgt_eeprom_word_ok( address, true ) ) return;
+
 		uint8_t __bk_sreg = SREG;
 
 		EEARL = 0;
@@ -296,6 +311,11 @@ void lgt_eeprom_write_block( uint8_t *pbuf, uint16_t address, uint16_t len )
 	{
 		uint16_t i;
 		uint8_t __bk_sreg;
+
+		// length 0 would leave SWM on (it is turned off before the last word)
+		if ( length == 0 ) return;
+		for ( i = 0; i < length; i++ )
+			if ( !lgt_eeprom_word_ok( address + 4 * i, true ) ) return;
 
 		lgt_eeprom_reset();
 		lgt_eeprom_SWM_ON();
@@ -330,6 +350,11 @@ void lgt_eeprom_write_block( uint8_t *pbuf, uint16_t address, uint16_t len )
 	void lgt_eeprom_readSWM( uint16_t address, uint32_t *pData, uint16_t length )
 	{
 		uint16_t i;
+
+		// length 0 would leave SWM on (it is turned off before the last word)
+		if ( length == 0 ) return;
+		for ( i = 0; i < length; i++ )
+			if ( !lgt_eeprom_word_ok( address + 4 * i, false ) ) return;
 
 		lgt_eeprom_reset();
 		lgt_eeprom_SWM_ON();
