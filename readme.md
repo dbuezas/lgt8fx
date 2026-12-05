@@ -44,12 +44,14 @@ Each release zip is also a PlatformIO platform, with the same core, the same bui
 
 ```ini
 [env:nano]
-platform = https://github.com/dbuezas/lgt8fx/releases/download/v3.0.0/lgt8f-3.0.0.zip
+platform = https://github.com/dbuezas/lgt8fx/releases/download/v3.2.0/lgt8f-3.2.0.zip
 board = LGT8F328P
 framework = arduino
 ```
 
 To follow `master` instead of a release: `platform = https://github.com/dbuezas/lgt8fx.git`.
+
+The platform `lgt8f` in the PlatformIO registry (`platform = lgt8f`, by darkautism) is not this one: it has this core's version 1.0.6 from 2020, without the fixes since then.
 
 Boards (`pio boards lgt8fx`), one per entry of the Arduino `Variant` menu:
 
