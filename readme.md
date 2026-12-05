@@ -105,7 +105,7 @@ Tutorials and details about this board:
 - [x] [Automatic prescaler setup](./lgt8f/cores/lgt8f/main.cpp#L251)
 - [x] [Digital Analog Converter](./lgt8f/libraries/lgt328p/examples/dac0_sinus/dac0_sinus.ino)
 - [x] [Voltage References](./lgt8f/libraries/lgt328p/examples/adc_i2v56/adc_i2v56.ino) INTERNAL1V024/INTERNAL2V048/INTERNAL4V096/DEFAULT/EXTERNAL (useful for example for analogRead or DAC analogWrite via analogReference(xxx));
-- [ ] Analog Comparator (page 224 of datasheet v1.0.4)
+- [x] [Analog Comparators](./lgt8f/libraries/lgt_comparator/readme.md): both comparators with every input, hysteresis, filter, interrupts, output pin, Timer 1 capture, ADC trigger and wake-up (`lgt_comparator` library with examples, LGT8F328P)
 - [x] [Differential Amplifier](./docs/differential-amplifier/readme.md). See this [Example](./lgt8f/libraries/differential_amplifier/examples/all_vs_all/all_vs_all.ino).
 - [x] [Computation Accelerator](./lgt8f/libraries/lgt_math/readme.md): fast division, multiply-add with a 32-bit accumulator, and sums of products (`lgt_math` library with examples, LGT8F328P)
 - [x] [SoftwareSerial at any clock speed](https://github.com/dbuezas/lgt8fx/pull/26). Updated implementation without timing tables by [#jg1uaa](https://github.com/jg1uaa)
