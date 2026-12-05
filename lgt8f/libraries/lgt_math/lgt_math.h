@@ -4,7 +4,8 @@
 // The functions turn interrupts off while they use the accelerator (a few
 // cycles; lgt_dot about 6 cycles per pair), so they can also be called from
 // an interrupt. The split ones
-// (lgt_div_start/lgt_div_result and lgt_mac_begin/lgt_mac/lgt_mac_result)
+// (lgt_div_start/lgt_div_result, lgt_divmod_start/lgt_divmod_result and
+// lgt_mac_begin/lgt_mac/lgt_mac_result)
 // keep a result in the accelerator between calls: do not use the
 // accelerator from an interrupt while one of those is running.
 #pragma once
@@ -83,6 +84,23 @@ static inline uint32_t lgt_div_result() {
   uint8_t s = SREG; cli();
   uint32_t q = lgt_ds_da();
   SREG = s;
+  return q;
+}
+// The same with the remainder: lgt_divmod_start(n, d), other code, then
+// lgt_divmod_result(&rem).
+static inline void lgt_divmod_start(uint32_t n, uint16_t d) {
+  uint8_t s = SREG; cli();
+  lgt_ds_on(); lgt_ds_set_da(n); LGT_DS_OUT16(0x11, d);
+  DSIR = LGT_DS_DIVMOD;
+  SREG = s;
+}
+static inline uint32_t lgt_divmod_result(uint16_t *rem) {
+  while (!(DSCR & _BV(DSD1))) {}
+  uint8_t s = SREG; cli();
+  uint32_t q = lgt_ds_da();
+  uint16_t r; LGT_DS_IN16(0x11, r);
+  SREG = s;
+  *rem = r;
   return q;
 }
 
