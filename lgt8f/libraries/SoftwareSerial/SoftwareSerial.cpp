@@ -269,6 +269,11 @@ ISR(PCINT2_vect, ISR_ALIASOF(PCINT0_vect));
 ISR(PCINT3_vect, ISR_ALIASOF(PCINT0_vect));
 #endif
 
+// Port F (QFP48: PF0-PF7)
+#if defined(PCINT4_vect)
+ISR(PCINT4_vect, ISR_ALIASOF(PCINT0_vect));
+#endif
+
 //
 // Constructor
 //
