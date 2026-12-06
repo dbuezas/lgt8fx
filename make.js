@@ -50,6 +50,17 @@ pio.version = newVersion;
 fs.writeFileSync(platformJson, JSON.stringify(pio, null, 2) + "\n");
 require("./platformio-boards.js")();
 
+// The readme's PlatformIO example points to the newest release zip.
+fs.writeFileSync(
+  "readme.md",
+  fs
+    .readFileSync("readme.md", "utf8")
+    .replace(
+      /releases\/download\/v[0-9.]+\/lgt8f-[0-9.]+\.zip/g,
+      `releases/download/v${newVersion}/lgt8f-${newVersion}.zip`
+    )
+);
+
 const archiveFileName = `${folder}-${newVersion}.zip`;
 // The zip goes to dist/ (ignored by git): it is uploaded to the GitHub
 // release, never committed.
