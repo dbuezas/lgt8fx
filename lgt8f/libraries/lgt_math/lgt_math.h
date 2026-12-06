@@ -1,13 +1,11 @@
 // lgt_math: fast integer math with the computation accelerator (uDSC) of the
 // LGT8F328P (the LGT8F328D has none).
 //
-// The functions turn interrupts off while they use the accelerator (a few
-// cycles; lgt_dot about 6 cycles per pair), so they can also be called from
-// an interrupt. The split ones
-// (lgt_div_start/lgt_div_result, lgt_divmod_start/lgt_divmod_result and
-// lgt_mac_begin/lgt_mac/lgt_mac_result)
-// keep a result in the accelerator between calls: do not use the
-// accelerator from an interrupt while one of those is running.
+// Interrupts: the functions do not turn interrupts off (that cost 3-4 cycles
+// per call). If an interrupt uses the accelerator, the code it interrupted
+// gets wrong results when it was using the accelerator too. So use it either
+// only in interrupts or only outside them, or turn interrupts off around the
+// calls outside them (noInterrupts() ... interrupts()).
 #pragma once
 #include <Arduino.h>
 
@@ -48,23 +46,19 @@ static inline void lgt_ds_div_wait() { asm volatile("nop\n nop\n nop\n nop\n nop
 // |n| as a signed number), so those, and d = 0, use the plain division.
 static inline uint32_t lgt_div(uint32_t n, uint16_t d) {
   if ((int32_t)n < 0 || d == 0) return n / d;
-  uint8_t s = SREG; cli();
   lgt_ds_on(); lgt_ds_set_da(n); LGT_DS_OUT16(0x11, d);
   DSIR = LGT_DS_DIV; lgt_ds_div_wait();
   uint32_t q = lgt_ds_da();
-  SREG = s;
   return q;
 }
 
 // n / d, and the remainder in *rem.
 static inline uint32_t lgt_divmod(uint32_t n, uint16_t d, uint16_t *rem) {
   if ((int32_t)n < 0 || d == 0) { *rem = n % d; return n / d; }
-  uint8_t s = SREG; cli();
   lgt_ds_on(); lgt_ds_set_da(n); LGT_DS_OUT16(0x11, d);
   DSIR = LGT_DS_DIVMOD; lgt_ds_div_wait();
   uint32_t q = lgt_ds_da();
   uint16_t r; LGT_DS_IN16(0x11, r);
-  SREG = s;
   *rem = r;
   return q;
 }
@@ -74,51 +68,39 @@ static inline uint32_t lgt_divmod(uint32_t n, uint16_t d, uint16_t *rem) {
 // check with lgt_div_fits(), or use lgt_div().
 static inline bool lgt_div_fits(uint32_t n, uint16_t d) { return (int32_t)n >= 0 && d != 0; }
 static inline void lgt_div_start(uint32_t n, uint16_t d) {
-  uint8_t s = SREG; cli();
   lgt_ds_on(); lgt_ds_set_da(n); LGT_DS_OUT16(0x11, d);
   DSIR = LGT_DS_DIV;
-  SREG = s;
 }
 static inline uint32_t lgt_div_result() {
   while (!(DSCR & _BV(DSD1))) {}
-  uint8_t s = SREG; cli();
   uint32_t q = lgt_ds_da();
-  SREG = s;
   return q;
 }
 // The same with the remainder: lgt_divmod_start(n, d), other code, then
 // lgt_divmod_result(&rem).
 static inline void lgt_divmod_start(uint32_t n, uint16_t d) {
-  uint8_t s = SREG; cli();
   lgt_ds_on(); lgt_ds_set_da(n); LGT_DS_OUT16(0x11, d);
   DSIR = LGT_DS_DIVMOD;
-  SREG = s;
 }
 static inline uint32_t lgt_divmod_result(uint16_t *rem) {
   while (!(DSCR & _BV(DSD1))) {}
-  uint8_t s = SREG; cli();
   uint32_t q = lgt_ds_da();
   uint16_t r; LGT_DS_IN16(0x11, r);
-  SREG = s;
   *rem = r;
   return q;
 }
 
 // a * b, 16 x 16 -> 32 bits.
 static inline uint32_t lgt_mul(uint16_t a, uint16_t b) {
-  uint8_t s = SREG; cli();
   lgt_ds_on(); LGT_DS_OUT16(0x10, a); LGT_DS_OUT16(0x11, b);
   DSIR = LGT_DS_MUL_UU;
   uint32_t p = lgt_ds_da();
-  SREG = s;
   return p;
 }
 static inline int32_t lgt_muls(int16_t a, int16_t b) {
-  uint8_t s = SREG; cli();
   lgt_ds_on(); LGT_DS_OUT16(0x10, a); LGT_DS_OUT16(0x11, b);
   DSIR = LGT_DS_MUL_SS;
   int32_t p = (int32_t)lgt_ds_da();
-  SREG = s;
   return p;
 }
 
@@ -126,26 +108,18 @@ static inline int32_t lgt_muls(int16_t a, int16_t b) {
 // for each pair, then lgt_mac_result(). Signed; the 32-bit sum wraps like
 // int32_t arithmetic. lgt_mac_result16() gives it limited to -32768..32767.
 static inline void lgt_mac_begin() {
-  uint8_t s = SREG; cli();
   lgt_ds_on(); lgt_ds_set_da(0);
-  SREG = s;
 }
 static inline void lgt_mac(int16_t a, int16_t b) {
-  uint8_t s = SREG; cli();
   LGT_DS_OUT16(0x10, a); LGT_DS_OUT16(0x11, b);
   DSIR = LGT_DS_MAC_SS;
-  SREG = s;
 }
 static inline int32_t lgt_mac_result() {
-  uint8_t s = SREG; cli();
   int32_t r = (int32_t)lgt_ds_da();
-  SREG = s;
   return r;
 }
 static inline int16_t lgt_mac_result16() {
-  uint8_t s = SREG; cli();
   int16_t r; LGT_DS_IN16(0x02, r);
-  SREG = s;
   return r;
 }
 
