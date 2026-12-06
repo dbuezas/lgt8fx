@@ -15,7 +15,7 @@ Now the boards appear in the IDE. You can also select clock speeds, [upload spee
 <img src="./docs/arduino/clock.png" alt="Clock" width="550">
 <img src="./docs/arduino/clock-source.png" alt="External Clock" width="550">
 
-32 MHz is twice as fast as a conventional arduino nano! Actually _even faster_ as many operations take fewer clock cycles than in the atmega328p. Check out some [benchmarks](https://github.com/dbuezas/lgt8fx/discussions/77)
+32 MHz is twice as fast as a conventional arduino nano! Actually _even faster_ as many operations take fewer clock cycles than in the atmega328p. Check out some [benchmarks](https://github.com/dbuezas/lgt8fx/discussions/77). On top of that, some math operations run up to 11 times faster with the computation accelerator, through the [lgt_math](lgt8f/libraries/lgt_math/readme.md) library (a 32/16 division takes 55 cycles instead of 615; sums of products up to 6 times faster).
 
 # Uploading
 
