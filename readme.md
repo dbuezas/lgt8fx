@@ -44,7 +44,7 @@ Each release zip is also a PlatformIO platform, with the same core, the same bui
 
 ```ini
 [env:nano]
-platform = https://github.com/dbuezas/lgt8fx/releases/download/v3.2.0/lgt8f-3.2.0.zip
+platform = https://github.com/dbuezas/lgt8fx/releases/download/v3.2.1/lgt8f-3.2.1.zip
 board = LGT8F328P
 framework = arduino
 ```

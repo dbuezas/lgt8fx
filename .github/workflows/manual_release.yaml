@@ -44,7 +44,7 @@ jobs:
       uses: stefanzweifel/git-auto-commit-action@v4
       with:
         commit_message: "Release v${{env.RELEASE_VERSION}}"
-        file_pattern: package_lgt8fx_index.json lgt8f/platform.txt lgt8f/platform.json lgt8f/boards/*.json
+        file_pattern: package_lgt8fx_index.json lgt8f/platform.txt lgt8f/platform.json lgt8f/boards/*.json readme.md
     outputs:
       version: ${{ steps.make.outputs.version }}
   platformio:
