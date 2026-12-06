@@ -38,20 +38,20 @@ CPU cycles per operation, measured on an LGT8F328P with the `speed` example (loo
 
 | | plain C | lgt_math | |
 |---|---:|---:|---:|
-| 32/16 division | 615 | 58 | 10.6x |
-| 16x16 multiplication | 35 | 38 | 0.9x |
-| 16x16 signed multiplication | 45 | 34 | 1.3x |
-| multiply-add, one pair at a time (`lgt_mac`) | 48 | 26 | 1.8x |
-| sum of 4 products (`lgt_dot`) | 203 | 88 | 2.3x |
-| sum of 16 products | 692 | 142 | 4.9x |
-| sum of 64 products | 2639 | 430 | 6.1x |
-| sum of 64 products, array at an odd address | 2711 | 824 | 3.3x |
+| 32/16 division | 615 | 55 | 11.2x |
+| 16x16 multiplication | 35 | 34 | 1.0x |
+| 16x16 signed multiplication | 44 | 31 | 1.4x |
+| multiply-add, one pair at a time (`lgt_mac`) | 48 | 23 | 2.1x |
+| sum of 4 products (`lgt_dot`) | 203 | 79 | 2.6x |
+| sum of 16 products | 692 | 133 | 5.2x |
+| sum of 64 products | 2639 | 421 | 6.3x |
+| sum of 64 products, array at an odd address | 2711 | 820 | 3.3x |
 
 Division and sums of products gain the most. A single multiplication gains nothing (the numbers vary by a few cycles from one build to the next): see below.
 
 ## The accumulator: why a single multiplication gains nothing
 
-The accelerator multiplies in one cycle, but a single `lgt_mul` also has to load both numbers into it and read the 32-bit result back, with interrupts off meanwhile: about as long as the CPU takes, since the LGT8F328P multiplies 8 x 8 bits in one cycle too.
+The accelerator multiplies in one cycle, but a single `lgt_mul` also has to load both numbers into it and read the 32-bit result back: about as long as the CPU takes, since the LGT8F328P multiplies 8 x 8 bits in one cycle too.
 
 The gain comes when the result stays inside. The accelerator has a 32-bit accumulator: `lgt_mac(a, b)` adds `a * b` to it, and nothing is read back until `lgt_mac_result()`. The CPU does not do the 32-bit additions. That is what the unit is made for: filters, controllers (PID), audio and other signal processing, where most of the work is "multiply and add", many times in a row.
 
@@ -81,7 +81,16 @@ The multiplication itself needs no start/result pair: it is done in one cycle (s
 
 ## Interrupts
 
-Each function turns interrupts off while it uses the accelerator (a few cycles; `lgt_dot` about 6 cycles per pair, so about 1600 cycles for 255 pairs), so the functions can also be used in an interrupt. `lgt_div_start`/`lgt_div_result`, `lgt_divmod_start`/`lgt_divmod_result` and `lgt_mac_begin`/`lgt_mac`/`lgt_mac_result` keep a value in the accelerator between calls: while one of them runs, do not use the accelerator in an interrupt.
+**Careful when you use the accelerator in an interrupt.** The functions do not turn interrupts off: that would cost 3-4 cycles on every call. The accelerator has one set of registers, so if an interrupt uses it while the main code is in the middle of an operation, the main code gets a wrong result. That includes the split ones, which keep a value in the accelerator between calls (`lgt_div_start`/`lgt_div_result`, `lgt_divmod_start`/`lgt_divmod_result`, `lgt_mac_begin`/`lgt_mac`/`lgt_mac_result`).
+
+- Use the accelerator only in interrupts, or only outside them: nothing to do.
+- Use it in both: turn interrupts off around the calls in the main code:
+
+```cpp
+noInterrupts();
+uint32_t q = lgt_div(n, d);
+interrupts();
+```
 
 ## Examples
 

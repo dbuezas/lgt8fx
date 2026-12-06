@@ -2,7 +2,6 @@
 
 int32_t lgt_dot(const int16_t *a, const int16_t *b, uint8_t n) {
   if (n == 0) return 0;
-  uint8_t s = SREG; cli();
   lgt_ds_on(); lgt_ds_set_da(0);
   if (((uint16_t)a | (uint16_t)b) & 1) {
     // The 16-bit RAM view reads only even addresses: load each pair with OUT.
@@ -11,7 +10,6 @@ int32_t lgt_dot(const int16_t *a, const int16_t *b, uint8_t n) {
       DSIR = LGT_DS_MAC_SS;
     } while (--n);
     int32_t r = (int32_t)lgt_ds_da();
-    SREG = s;
     return r;
   }
   // In 0x2100..0x28FF the RAM is seen 16 bits wide (address + 0x2000, even
@@ -43,6 +41,5 @@ int32_t lgt_dot(const int16_t *a, const int16_t *b, uint8_t n) {
     : [ir] "I"(_SFR_IO_ADDR(DSIR)), [op] "r"(op)
     : "r0", "memory");
   int32_t r = (int32_t)lgt_ds_da();
-  SREG = s;
   return r;
 }
