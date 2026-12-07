@@ -51,7 +51,7 @@ framework = arduino
 
 To follow `master` instead of a release: `platform = https://github.com/dbuezas/lgt8fx.git`.
 
-The platform `lgt8f` in the PlatformIO registry (`platform = lgt8f`, by darkautism) is not this one: it has this core's version 1.0.6 from 2020, without the fixes since then.
+The platform `lgt8f` in the PlatformIO registry (`platform = lgt8f`, by darkautism) is not this one: it installs this core's version 2.0.7 from 2023 (as `darkautism/framework-lgt8fx`), without the fixes since then.
 
 Boards (`pio boards lgt8fx`), one per entry of the Arduino `Variant` menu:
 
