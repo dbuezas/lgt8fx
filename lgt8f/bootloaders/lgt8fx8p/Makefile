@@ -345,7 +345,7 @@ lgt8f328p: MCU_TARGET = atmega328p
 lgt8f328p: CFLAGS += $(COMMON_OPTIONS)
 #lgt8f328p: CFLAGS += $(COMMON_OPTIONS) '-DSOFT_UART'
 lgt8f328p: CFLAGS += '-DVIRTUAL_BOOT_PARTITION'
-lgt8f328p: AVR_FREQ ?= 16000000L 
+lgt8f328p: AVR_FREQ ?= 32000000L 
 lgt8f328p: LDSECTIONS = -Wl,--section-start=.bootv=0x0
 lgt8f328p: LDSECTIONS += -Wl,--section-start=.text=0x7400 -Wl,--section-start=.version=0x77fe
 lgt8f328p: $(PROGRAM)_lgt8f328p.elf
@@ -360,7 +360,7 @@ lgt8f328p_noread: MCU_TARGET = atmega328p
 lgt8f328p_noread: CFLAGS += $(COMMON_OPTIONS)
 lgt8f328p_noread: CFLAGS += '-DVIRTUAL_BOOT_PARTITION'
 lgt8f328p_noread: CFLAGS += '-DNO_READ'
-lgt8f328p_noread: AVR_FREQ ?= 16000000L 
+lgt8f328p_noread: AVR_FREQ ?= 32000000L 
 lgt8f328p_noread: LDSECTIONS = -Wl,--section-start=.bootv=0x0
 lgt8f328p_noread: LDSECTIONS += -Wl,--section-start=.text=0x7400 -Wl,--section-start=.version=0x77fe
 lgt8f328p_noread: $(PROGRAM)_lgt8f328p_noread.elf
@@ -390,7 +390,7 @@ lgt8f328p_e0 lgt8f328p_e2 lgt8f328p_e4 lgt8f328p_e8: TARGET = $@
 lgt8f328p_e0 lgt8f328p_e2 lgt8f328p_e4 lgt8f328p_e8: MCU_TARGET = atmega328p
 lgt8f328p_e0 lgt8f328p_e2 lgt8f328p_e4 lgt8f328p_e8: CFLAGS += $(COMMON_OPTIONS) $(E2PROM_OPT)
 lgt8f328p_e0 lgt8f328p_e2 lgt8f328p_e4 lgt8f328p_e8: CFLAGS += '-DVIRTUAL_BOOT_PARTITION'
-lgt8f328p_e0 lgt8f328p_e2 lgt8f328p_e4 lgt8f328p_e8: AVR_FREQ ?= 16000000L
+lgt8f328p_e0 lgt8f328p_e2 lgt8f328p_e4 lgt8f328p_e8: AVR_FREQ ?= 32000000L
 lgt8f328p_e0 lgt8f328p_e2 lgt8f328p_e4 lgt8f328p_e8: LDSECTIONS = -Wl,--section-start=.bootv=0x0
 lgt8f328p_e0 lgt8f328p_e2 lgt8f328p_e4 lgt8f328p_e8: LDSECTIONS += -Wl,--section-start=.text=$(BOOT_HEX) -Wl,--section-start=.version=$(VER_HEX)
 lgt8f328p_e0: $(PROGRAM)_lgt8f328p_e0.elf $(PROGRAM)_lgt8f328p_e0.hex $(PROGRAM)_lgt8f328p_e0.lst

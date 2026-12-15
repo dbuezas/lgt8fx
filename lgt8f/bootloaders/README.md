@@ -61,11 +61,32 @@ bootloaders, which also use the WDT vector (see `__lgt_wdt_vector_fix` in `cores
 
 The 328P, 328P SSOP20, 328D and 88D SSOP20 bootloaders find the baud rate by themselves (autobaud):
 Timer 1 measures the first byte avrdude sends (`0` = STK_GET_SYNC, or 0x1c with
-`avrdude -c urclock -p lgt8f328p`), and the UART is set from that, with U2X. Uploads work at any
-`-b` from 9600 to 115200, with no new `boards.txt` entry. Bytes that arrive while the LED flashes
-are kept in RAM, so avrdude's repeated sync bytes cannot overflow the UART. A wrong measurement
-(noise at reset, another program talking) only gives bad bytes; the watchdog then starts the sketch,
-as when no upload comes. The 88A bootloader (4 MHz) still uses a fixed 19200 baud.
+`avrdude -c urclock -p lgt8f328p`), and the UART is set from that, with U2X. No `boards.txt` entry
+is needed for another `-b`. Bytes that arrive while the LED flashes are kept in RAM, so avrdude's
+repeated sync bytes cannot overflow the UART. A wrong measurement (noise at reset, another program
+talking) only gives bad bytes; the watchdog then starts the sketch, as when no upload comes. The 88A
+bootloader (4 MHz) still uses a fixed 19200 baud.
+
+The 328P bootloader runs at 32 MHz. Uploads with `-c arduino` and with `-c urclock` work from 1600
+to 2000000 baud, except 460800 and 921600 (tested on a 328P LQFP48 board with a CH340, 3 uploads
+each, 20 at 2000000). Below 1600, reading back a 128-byte page for verify takes longer than the
+bootloader's 1 s watchdog. The UART speed comes in steps of 4 MHz / n, so the error depends on the
+baud rate. Worst case for a chip whose clock is up to 1 % off (the measurement uses the chip's own
+clock, so most of that cancels):
+
+| `-b`                        | worst error |
+| --------------------------- | ----------- |
+| 9600, 19200, 38400          | 0.6 % or less |
+| 57600                       | 0.9 %       |
+| 115200                      | 1.9 %       |
+| 230400                      | 3.1 %       |
+| 250000, 500000, 1M, 2M      | 1.0 %       |
+| 460800, 921600              | does not work |
+
+On my board, errors up to 2.1 % worked and 3.5 % failed, so 230400 works there but may fail on
+another chip. For fast uploads use 500000, 1000000 or 2000000 (if your USB adapter supports them),
+and 115200 or below otherwise. Above about 250000 an upload is not faster: most of its time is the
+reset and the LED flashes.
 
 ## Bootloader without flash read (issue #345)
 
@@ -142,7 +163,7 @@ message and the disassembly (`make <target>` also writes a `.lst` file).
 
 `make clean` also deletes the committed `.hex` files: restore them with `git checkout`.
 
-All bootloaders run on the internal RC oscillator (16 MHz on the 328P/328D/88D, the reset
+All bootloaders run on the internal RC oscillator (32 MHz on the 328P, 16 MHz on the 328D/88D, the reset
 clock on the 88A), so they never need a crystal. Keep `EXT_OSC=0` (the default) in
 `lgt8fx8e` and `lgt8fx8ds20`. `boards.txt` burns `lgt8fx8e/optiboot_lgt8f328d_intosc.hex`; the
 plain `optiboot_lgt8f328d.hex` next to it is an old external-crystal build that is 1030 bytes

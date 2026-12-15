@@ -399,6 +399,15 @@ void appStart(uint8_t rstFlags) __attribute__ ((naked));
 /* RX pin, read by autobaud() */
 #define RX_PIN PIND
 #define RX_BIT 0
+/*
+ * Timer 1 ticks (F_CPU/8) from the falling edge of the start bit to the
+ * moment autobaud() clears the timer: pollRx() sees the edge some cycles
+ * late, and that would make every measured byte a bit short. Measured on
+ * a 328P at 32 MHz: about 1 tick.
+ */
+#ifndef AUTOBAUD_LATENCY
+#define AUTOBAUD_LATENCY 1
+#endif
 #ifdef NO_READ
 /*
  * NO_READ build (issue #345): avrdude cannot read back flash it did not write
@@ -528,9 +537,9 @@ int main(void) {
   PMCR = 0x80;
   PMCR = 0x93;
 
-  // system clock: 16MHz system clock
+  // system clock: 32 MHz (the internal RC, no prescaler)
   CLKPR = 0x80;
-  CLKPR = 0x01;
+  CLKPR = 0x00;
 
   // E2PROM as the bootloader was built for (1 KB by default)
   ECCR = 0x80;
@@ -561,7 +570,7 @@ int main(void) {
 
 #if LED_START_FLASHES > 0
   /* Flash onboard LED to signal entering of bootloader */
-  flash_led(LED_START_FLASHES * 4);
+  flash_led(LED_START_FLASHES * 8);
 #endif
 
   // No byte during the flashes: wait for one. No watchdog reset here, so
@@ -999,14 +1008,14 @@ void verifySpace() {
 }
 
 #if LED_START_FLASHES > 0
-// count is twice the number of LED toggles. Timer 1 overflows every
-// 65536 * 8 / F_CPU = 32.8 ms, and the LED toggles every 2 overflows.
+// count is 4 times the number of LED toggles. Timer 1 overflows every
+// 65536 * 8 / F_CPU = 16.4 ms, and the LED toggles every 4 overflows.
 void flash_led(uint8_t count) {
   do {
     TIFR1 = _BV(TOV1);
     while(!(TIFR1 & _BV(TOV1)))
       pollRx();
-    if (count & 1)
+    if (!(count & 3))
       LED_PORT ^= _BV(LED);
     watchdogReset();
   } while (--count);
@@ -1037,13 +1046,14 @@ void pollRx(void) {
  * The ratio of low to high tells 0x1c from the others.
  * With U2X, UBRR = F_CPU / (8 * baud) - 1 = ticks per bit - 1.
  * A wrong value (noise at reset, another byte) gives framing errors or
- * bad commands, so the watchdog is never reset and it starts the sketch.
+ * bad commands: verifySpace() then fails and the watchdog starts the sketch.
  */
 void autobaud(void) {
-  uint16_t low, t;
-  uint8_t bits, ubrr;
+  uint16_t low, t, ubrr;
+  uint8_t bits;
 
-  TCNT1 = 0;
+  // The falling edge was some cycles ago (see AUTOBAUD_LATENCY).
+  TCNT1 = AUTOBAUD_LATENCY;
   while (!(RX_PIN & _BV(RX_BIT)));
   low = TCNT1;
   while (RX_PIN & _BV(RX_BIT));
@@ -1051,12 +1061,13 @@ void autobaud(void) {
   bits = 7;
   if (low < (t - low) + ((t - low) >> 1))  // low < 1.5 * high
     bits = 6;
-  ubrr = 0xff;  // round(t / bits) - 1
+  ubrr = 0xffff;  // round(t / bits) - 1
   for (t += bits / 2; t >= bits; t -= bits)
     ubrr++;
   // Wait for the stop bit, so the UART starts at the next start bit.
   while (!(RX_PIN & _BV(RX_BIT)));
   UART_SRA = _BV(U2X0);
+  UBRR0H = ubrr >> 8;
   UART_SRL = ubrr;
   UART_SRB = _BV(RXEN0) | _BV(TXEN0);
   GPIOR0 = 1;  // measured (0 after reset)
