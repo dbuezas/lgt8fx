@@ -55,21 +55,22 @@ menu.e2prom=E2PROM size
 328.menu.e2prom.8k.build.e2prom_kb=8
 328.menu.e2prom.8k.upload.maximum_size=16384
 # The same sizes with the serial bootloader moved just below the E2PROM
-# (bootloaders/lgt8fx8p/optiboot_lgt8f328p_e*.hex, 328P only). Burn it once
+# (bootloaders/lgt8fx8p/optiboot_lgt8f328p_e*.hex, lgt8fx8ps20/optiboot_lgt8f328ps20_e*.hex
+# for the SSOP20; not for the 328D). Burn it once
 # with Tools > Burn Bootloader; then serial uploads work again.
-328.menu.e2prom.off_boot=Off, bootloader at 0x7C00 (328P, burn bootloader first)
+328.menu.e2prom.off_boot=Off, bootloader at 0x7C00 (328P and SSOP20, burn bootloader first)
 328.menu.e2prom.off_boot.build.e2prom_kb=0
 328.menu.e2prom.off_boot.upload.maximum_size=31744
 328.menu.e2prom.off_boot.bootloader.e2prom_suffix=_e0
-328.menu.e2prom.2k_boot=2 KB, bootloader at 0x6C00 (328P, burn bootloader first)
+328.menu.e2prom.2k_boot=2 KB, bootloader at 0x6C00 (328P and SSOP20, burn bootloader first)
 328.menu.e2prom.2k_boot.build.e2prom_kb=2
 328.menu.e2prom.2k_boot.upload.maximum_size=27648
 328.menu.e2prom.2k_boot.bootloader.e2prom_suffix=_e2
-328.menu.e2prom.4k_boot=4 KB, bootloader at 0x5C00 (328P, burn bootloader first)
+328.menu.e2prom.4k_boot=4 KB, bootloader at 0x5C00 (328P and SSOP20, burn bootloader first)
 328.menu.e2prom.4k_boot.build.e2prom_kb=4
 328.menu.e2prom.4k_boot.upload.maximum_size=23552
 328.menu.e2prom.4k_boot.bootloader.e2prom_suffix=_e4
-328.menu.e2prom.8k_boot=8 KB, bootloader at 0x3C00 (328P, burn bootloader first)
+328.menu.e2prom.8k_boot=8 KB, bootloader at 0x3C00 (328P and SSOP20, burn bootloader first)
 328.menu.e2prom.8k_boot.build.e2prom_kb=8
 328.menu.e2prom.8k_boot.upload.maximum_size=15360
 328.menu.e2prom.8k_boot.bootloader.e2prom_suffix=_e8
