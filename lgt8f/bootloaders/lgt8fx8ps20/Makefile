@@ -345,7 +345,7 @@ lgt8f328ps20: MCU_TARGET = atmega328p
 lgt8f328ps20: CFLAGS += $(COMMON_OPTIONS)
 #lgt8f328ps20: CFLAGS += $(COMMON_OPTIONS) '-DSOFT_UART'
 lgt8f328ps20: CFLAGS += '-DVIRTUAL_BOOT_PARTITION'
-lgt8f328ps20: AVR_FREQ ?= 16000000L 
+lgt8f328ps20: AVR_FREQ ?= 32000000L 
 lgt8f328ps20: LDSECTIONS = -Wl,--section-start=.bootv=0x0
 lgt8f328ps20: LDSECTIONS += -Wl,--section-start=.text=0x7400 -Wl,--section-start=.version=0x77fe
 lgt8f328ps20: $(PROGRAM)_lgt8f328ps20.elf
@@ -360,12 +360,43 @@ lgt8f328ps20_noread: MCU_TARGET = atmega328p
 lgt8f328ps20_noread: CFLAGS += $(COMMON_OPTIONS)
 lgt8f328ps20_noread: CFLAGS += '-DVIRTUAL_BOOT_PARTITION'
 lgt8f328ps20_noread: CFLAGS += '-DNO_READ'
-lgt8f328ps20_noread: AVR_FREQ ?= 16000000L 
+lgt8f328ps20_noread: AVR_FREQ ?= 32000000L 
 lgt8f328ps20_noread: LDSECTIONS = -Wl,--section-start=.bootv=0x0
 lgt8f328ps20_noread: LDSECTIONS += -Wl,--section-start=.text=0x7400 -Wl,--section-start=.version=0x77fe
 lgt8f328ps20_noread: $(PROGRAM)_lgt8f328ps20_noread.elf
 lgt8f328ps20_noread: $(PROGRAM)_lgt8f328ps20_noread.hex
 lgt8f328ps20_noread: $(PROGRAM)_lgt8f328ps20_noread.lst
+
+# The same bootloader for a 0, 2, 4 or 8 KB E2PROM (the Arduino IDE menu
+# "E2PROM size"): it sits just below the E2PROM, which uses the top 2 KB of
+# flash per KB. Factory boards have the default (1 KB, at 0x7400), so these
+# must be burned with a programmer. make lgt8f328ps20_e builds all four, e.g.
+# optiboot_lgt8f328ps20_e0.hex (no E2PROM, bootloader at 0x7C00).
+lgt8f328ps20_e: lgt8f328ps20_e0 lgt8f328ps20_e2 lgt8f328ps20_e4 lgt8f328ps20_e8
+lgt8f328ps20_e0: E2PROM_OPT = -DBOOT_START=0x7C00 -DE2PROM_ECCR=0x0C
+lgt8f328ps20_e0: BOOT_HEX = 0x7C00
+lgt8f328ps20_e0: VER_HEX = 0x7FFE
+lgt8f328ps20_e2: E2PROM_OPT = -DBOOT_START=0x6C00 -DE2PROM_ECCR=0x4D
+lgt8f328ps20_e2: BOOT_HEX = 0x6C00
+lgt8f328ps20_e2: VER_HEX = 0x6FFE
+lgt8f328ps20_e4: E2PROM_OPT = -DBOOT_START=0x5C00 -DE2PROM_ECCR=0x4E
+lgt8f328ps20_e4: BOOT_HEX = 0x5C00
+lgt8f328ps20_e4: VER_HEX = 0x5FFE
+lgt8f328ps20_e8: E2PROM_OPT = -DBOOT_START=0x3C00 -DE2PROM_ECCR=0x4F
+lgt8f328ps20_e8: BOOT_HEX = 0x3C00
+lgt8f328ps20_e8: VER_HEX = 0x3FFE
+lgt8f328ps20_e0 lgt8f328ps20_e2 lgt8f328ps20_e4 lgt8f328ps20_e8: EXT_OSC ?= 0
+lgt8f328ps20_e0 lgt8f328ps20_e2 lgt8f328ps20_e4 lgt8f328ps20_e8: TARGET = $@
+lgt8f328ps20_e0 lgt8f328ps20_e2 lgt8f328ps20_e4 lgt8f328ps20_e8: MCU_TARGET = atmega328p
+lgt8f328ps20_e0 lgt8f328ps20_e2 lgt8f328ps20_e4 lgt8f328ps20_e8: CFLAGS += $(COMMON_OPTIONS) $(E2PROM_OPT)
+lgt8f328ps20_e0 lgt8f328ps20_e2 lgt8f328ps20_e4 lgt8f328ps20_e8: CFLAGS += '-DVIRTUAL_BOOT_PARTITION'
+lgt8f328ps20_e0 lgt8f328ps20_e2 lgt8f328ps20_e4 lgt8f328ps20_e8: AVR_FREQ ?= 32000000L
+lgt8f328ps20_e0 lgt8f328ps20_e2 lgt8f328ps20_e4 lgt8f328ps20_e8: LDSECTIONS = -Wl,--section-start=.bootv=0x0
+lgt8f328ps20_e0 lgt8f328ps20_e2 lgt8f328ps20_e4 lgt8f328ps20_e8: LDSECTIONS += -Wl,--section-start=.text=$(BOOT_HEX) -Wl,--section-start=.version=$(VER_HEX)
+lgt8f328ps20_e0: $(PROGRAM)_lgt8f328ps20_e0.elf $(PROGRAM)_lgt8f328ps20_e0.hex $(PROGRAM)_lgt8f328ps20_e0.lst
+lgt8f328ps20_e2: $(PROGRAM)_lgt8f328ps20_e2.elf $(PROGRAM)_lgt8f328ps20_e2.hex $(PROGRAM)_lgt8f328ps20_e2.lst
+lgt8f328ps20_e4: $(PROGRAM)_lgt8f328ps20_e4.elf $(PROGRAM)_lgt8f328ps20_e4.hex $(PROGRAM)_lgt8f328ps20_e4.lst
+lgt8f328ps20_e8: $(PROGRAM)_lgt8f328ps20_e8.elf $(PROGRAM)_lgt8f328ps20_e8.hex $(PROGRAM)_lgt8f328ps20_e8.lst
 
 lgt8f328ps20_isp: lgt8f328ps20
 lgt8f328ps20_isp: TARGET = lgt8f328ps20
@@ -651,7 +682,8 @@ isp-stk500: $(PROGRAM)_$(TARGET).hex
 
 # Compile and link in one step, so a stale optiboot.o built with other options
 # (for example by the _noread target) is never used.
-%.elf: $(PROGRAM).c baudcheck $(dummy)
+# optiboot.c only includes ../lgt8fx8p/optiboot.c: rebuild when that changes.
+%.elf: $(PROGRAM).c ../lgt8fx8p/optiboot.c $(wildcard ../lgt8fx8p/*.h) baudcheck $(dummy)
 	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $< $(LIBS)
 	$(SIZE) $@
 	@# Fail if the code (plus any .data) runs into the .version word at the end.

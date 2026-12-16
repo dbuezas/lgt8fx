@@ -274,6 +274,11 @@ typedef union {
 #define UART 0
 #endif
 
+// getch() and pollRx() are written for the hardware UART 0 only.
+#if defined(SOFT_UART) || defined(LED_DATA_FLASH) || UART != 0
+#error "SOFT_UART, LED_DATA_FLASH and UART != 0 are not supported by this version"
+#endif
+
 #define BAUD_SETTING (( (F_CPU + BAUD_RATE * 4L) / ((BAUD_RATE * 8L))) - 1 )
 #define BAUD_ACTUAL (F_CPU/(8 * ((BAUD_SETTING)+1)))
 #define BAUD_ERROR (( 100*(BAUD_RATE - BAUD_ACTUAL) ) / BAUD_RATE)
@@ -330,14 +335,16 @@ int main(void) __attribute__ ((OS_main)) __attribute__ ((section (".init9")));
 //int main(void) __attribute__ ((naked)) __attribute__ ((section (".init9")));
 void putch(char);
 uint8_t getch(void);
-static inline void getNch(uint8_t); /* "static inline" is a compiler hint to reduce code size */
+void getNch(uint8_t);
 void verifySpace();
 static inline void flash_led(uint8_t);
-static void autobaud(void);
-static void pollRx(void);
+// noinline: its asm has ret instructions, which inside main() would return
+// to nothing (gcc inlines it when it has one caller, e.g.
+// LED_START_FLASHES=0). Not naked: one path ends at the compiler's ret.
+static void pollRx(void) __attribute__((noinline));
 uint8_t getLen();
 static inline void watchdogReset();
-void watchdogConfig(uint8_t x);
+void watchdogConfig(uint8_t x) __attribute__ ((noinline));
 #ifdef SOFT_UART
 void uartDelay() __attribute__ ((naked));
 #endif
@@ -396,9 +403,22 @@ void appStart(uint8_t rstFlags) __attribute__ ((naked));
  */
 // (BOOT_START is set at the top of this file)
 
-/* RX pin, read by autobaud() */
+/* RX pin, read by pollRx() */
 #define RX_PIN PIND
+#ifdef LGT_SSOP20
+#define RX_BIT 5	// the SSOP20 has its UART on PD5 (RX) and PD6 (TX)
+#else
 #define RX_BIT 0
+#endif
+/*
+ * Timer 1 ticks (F_CPU/8) from the falling edge of the start bit to the
+ * moment pollRx() clears the timer: pollRx() sees the edge some cycles
+ * late, and that would make every measured byte a bit short. Measured on
+ * a 328P at 32 MHz: about 1 tick.
+ */
+#ifndef AUTOBAUD_LATENCY
+#define AUTOBAUD_LATENCY 1
+#endif
 #ifdef NO_READ
 /*
  * NO_READ build (issue #345): avrdude cannot read back flash it did not write
@@ -419,8 +439,8 @@ void appStart(uint8_t rstFlags) __attribute__ ((naked));
 // For verify: the sketch's own bytes of the reset vector (0-3), the WDT
 // vector (0x18-0x1B) and vector 26 (0x68-0x6B); one of the last two now
 // holds the reset jump (see APP_VECT_NEW). Interleaved: byte i of each is
-// at 3*i, 3*i+1 and 3*i+2. 12 bytes, up to the rx queue at +16.
-#define savedVect ((volatile uint8_t*)(RAMSTART + SPM_PAGESIZE + 4))
+// at 3*i, 3*i+1 and 3*i+2. 12 bytes, after erased (see rxq).
+#define savedVect ((volatile uint8_t*)0x320)
 /*
  * The reset vector jumps to the bootloader, so the sketch's reset jump is
  * moved to another vector, and appStart() jumps there. Vector 26 (byte
@@ -442,8 +462,23 @@ void appStart(uint8_t rstFlags) __attribute__ ((naked));
  * buffer cannot overflow before the first command is read (avrdude sends
  * again when no answer comes). GPIOR1 is the write index, GPIOR2 the read index.
  */
-#define rxq ((volatile uint8_t*)(RAMSTART + SPM_PAGESIZE + 16))
-#define RXQ_MASK 63
+/*
+ * RAM: buff 0x100-0x1FF (up to 256 bytes per command, so a long E2PROM write
+ * cannot reach the rest), rxq 0x200-0x2FF (256 bytes: the 8-bit index wraps
+ * by itself), erased 0x300-0x31F, savedVect 0x320-0x32B. The stack is at the
+ * top of the 2 KB.
+ */
+#define rxq ((volatile uint8_t*)0x200)
+
+#ifndef NO_READ
+/*
+ * One byte per 1 KB flash block: not 0 once the block was erased in this
+ * session, so that each block is erased only before its first write.
+ * main() clears it. (The NO_READ build erases all at the first write and
+ * keeps that in GPIOR0 bit 1 instead.)
+ */
+#define erased ((volatile uint8_t*)0x300)	// 32 bytes, after rxq
+#endif
 
 /*
  * Handle devices with up to 4 uarts (eg m1280.)  Rather inelegantly.
@@ -488,7 +523,6 @@ void appStart(uint8_t rstFlags) __attribute__ ((naked));
 /* main program starts here */
 int main(void) {
   uint8_t ch;
-  uint32_t pmask;
 
   /*
    * Making these local and in registers prevents the need for initializing
@@ -496,8 +530,8 @@ int main(void) {
    * (initializing address keeps the compiler happy, but isn't really
    *  necessary, and uses 4 bytes of flash.)
    */
-  register uint16_t address = 0;
-  register uint16_t length;
+  uint16_t address = 0;
+  uint16_t length;
 
   // After the zero init loop, this is the first code to run.
   //
@@ -508,15 +542,11 @@ int main(void) {
   //
   // If not, uncomment the following instructions:
   // cli();
-  asm volatile ("clr __zero_reg__");
-  SP=RAMEND;  // This is done by hardware reset
-
-  // in case we got raw chip
-#if 0
-  pmask = (GUID3 << 24) | (GUID2 << 16) | (GUID1 << 8) | GUID0;
-  if(pmask == 0)
-	OSCCAL = 0xae;
-#endif
+  // A sketch can also start the bootloader with a jump to 0 (MCUSR then has
+  // no flags): its interrupts may still be on, so turn them off first, and
+  // its SP may be anywhere (an RTOS task stack, for example).
+  asm volatile ("cli\n\tclr __zero_reg__");
+  SP = RAMEND;
 
   // Adaboot no-wait mod
   ch = MCUSR;
@@ -528,23 +558,45 @@ int main(void) {
   PMCR = 0x80;
   PMCR = 0x93;
 
-  // system clock: 16MHz system clock
+  // system clock: 32 MHz (the internal RC, no prescaler)
   CLKPR = 0x80;
-  CLKPR = 0x01;
+  CLKPR = 0x00;
+
+#ifdef LGT_SSOP20
+  // UART on PD5/PD6 (the SSOP20 has no PD0/PD1), SPSS on PB1, OC1B on PF4 (C1BF4)
+  PMX0 = 0x80;
+  PMX0 = 0x47;
+#endif
 
   // E2PROM as the bootloader was built for (1 KB by default)
   ECCR = 0x80;
   ECCR = E2PROM_ECCR;
 
-  // autobaud() sets bit 0 when it has measured the first byte
+  // GPIOR0 (bit 0: pollRx() has measured the first byte) and the RX queue
+  // indexes GPIOR1/GPIOR2 start at 0. A reset clears them, but after a jump
+  // to 0 from a sketch they hold whatever the sketch left there.
   GPIOR0 = 0;
   GPIOR1 = 0;
   GPIOR2 = 0;
+#ifndef NO_READ
+  {
+    volatile uint8_t *zp = erased;
+    __asm__ __volatile__ (
+      "1: st   Z+, __zero_reg__ \n\t"
+      "cpi  r30, lo8(%[end])    \n\t"
+      "brne 1b                  \n\t"
+      : "+z" (zp) : [end] "i" (erased + 32) : "memory"
+    );
+  }
+#endif
 
   // Timer 1 runs at F_CPU/8: it times the LED flashes and measures the baud rate.
+  // TCCR1A = 0: after a jump to 0 it may hold the sketch's PWM mode
+  // (the core's init() sets WGM10), and then TCNT1 would not count to 0xFFFF.
+  TCCR1A = 0;
   TCCR1B = _BV(CS11);
 
-  // The UART is set up by autobaud(), from the first byte avrdude sends.
+  // The UART is set up by pollRx(), from the first byte avrdude sends.
 
   // Wait 1 s for avrdude after a reset, as upstream optiboot does (it was 2 s)
   watchdogConfig(WATCHDOG_1S);
@@ -561,7 +613,7 @@ int main(void) {
 
 #if LED_START_FLASHES > 0
   /* Flash onboard LED to signal entering of bootloader */
-  flash_led(LED_START_FLASHES * 4);
+  flash_led(LED_START_FLASHES * 8);
 #endif
 
   // No byte during the flashes: wait for one. No watchdog reset here, so
@@ -569,10 +621,8 @@ int main(void) {
   while (!(GPIOR0 & 1))
     pollRx();
 
-  // page erased flag
-  pmask = 0;
 
-  // autobaud() ate the first byte (STK_GET_SYNC, or 0x1c from urclock).
+  // pollRx() ate the first byte (STK_GET_SYNC, or 0x1c from urclock).
   // Both only need the reply to their CRC_EOP.
   verifySpace();
   putch(STK_OK);
@@ -626,228 +676,256 @@ int main(void) {
       getNch(4);
       putch(0x00);
     }
-    /* Write memory, length is big endian and is in bytes */
-    else if(ch == STK_PROG_PAGE) {
-      // PROGRAM PAGE - we support flash programming only, not EEPROM
-      uint8_t *bufPtr;
+    /* Write or read memory: length is big endian and in bytes */
+    else if (ch == STK_PROG_PAGE || ch == STK_READ_PAGE) {
       uint8_t bval;
-      uint16_t len;
-      length = (uint16_t)getch() << 8; /* getlen() */
-      length += getch();
+      // length, big endian (asm: gcc 7 needs 3 more instructions in C;
+      // getch() uses only r24, r30, r31)
+      __asm__ __volatile__ (
+	"rcall getch     \n\t"
+	"mov  %B0, r24   \n\t"
+	"rcall getch     \n\t"
+	"mov  %A0, r24   \n\t"
+	: "=r" (length) :: "r24", "r30", "r31"
+      );
       bval = getch();
 
-      // If we are in RWW section, immediately start page erase
-      //if (address < NRWWSTART) __boot_page_erase_short((uint16_t)(void*)address);
-
-      // While that is going on, read in page contents
-      bufPtr = buff;
-      len = length;
-      do *bufPtr++ = getch();
-      while (--len);
-
-      if (bval == 'F' && address >= BOOT_START) {
-	// Do not erase or write: reply STK_FAILED, so avrdude stops with an
-	// error at once instead of reporting a good upload.
-	verifySpace();
-	putch(STK_FAILED);
-	continue;
-      }
-
-      EEARL = 0; 
-      EEARH = address >> 8;
-      ch = EEARH >> 2;	// 1KB page size
-
-#ifdef NO_READ
-      if (pmask == 0 && bval == 'F') {
-	// First flash write of this session: erase everything but the bootloader.
-	// The E2PROM partition is turned off meanwhile, so that its 2 pages above
-	// the bootloader are erased as plain flash.
-	uint16_t a = 0;
-	ECCR = 0x80;
-	ECCR = 0x0C;
-	do {
-	  if (a != BOOT_START) {
-	    EEARH = a >> 8;
-	    EECR = 0x94;
-	    EECR = 0x92;
-	    __asm__ __volatile__ ("nop" ::);
-	    __asm__ __volatile__ ("nop" ::);
-	  }
-	  watchdogReset();
-	  a += ERASE_PAGE;
-	} while (a != ERASE_END);
-	// The erase took the jump to the bootloader at address 0 with it. Put it
-	// back now, in case this session never writes page 0: without it, the
-	// bootloader could not start after the next reset.
-	// (jmp BOOT_START)
-	EEARH = 0;
-	EEARL = 0; EEDR = 0x0c;
-	EEARL = 1; EEDR = 0x94;
-	EEARL = 2; EEDR = 0x00;
-	EEARL = 3; EEDR = (BOOT_START) >> 9;
-	EEARL = 0;
-	EECR = 0xA4;
-	EECR = 0xA2;
-	ECCR = 0x80;
-	ECCR = E2PROM_ECCR;
-	EEARH = address >> 8;
-	pmask = 1;  // erased in this session
-      }
-#else
-
-      if((0 == (pmask & (((uint32_t)1 << ch)))) && bval == 'F') { 
-	pmask |= ((uint32_t)1 << ch);
-      	// do page erase here
-      	EECR = 0x94;
-      	EECR = 0x92;
-      	__asm__ __volatile__ ("nop" ::); 
-	__asm__ __volatile__ ("nop" ::);      
-      }
-#endif
-
-      // Read command terminator, start reply
-      verifySpace();
-
-      // If only a partial page is to be programmed, the erase might not be complete.
-      // So check that here
-      //boot_spm_busy_wait();
-#ifdef NO_READ
-      // E2PROM writing is left out of this build to make room.
-      if (bval == 'F') {
-#else
-      if (bval == 'E') {
-	  for(len = 0; len < length; len++) {
-	    //if(address >= 1022)
-	 	//break;
-	    // high byte before the increment, or byte xFF lands 256 bytes up
-	    EEARL = address;
-	    EEARH = address >> 8;
-	    address++;
-	    EEDR = buff[len];
-	    EECR = 0x04;
-	    EECR = 0x02;
-	  }
-      } else {
-#endif
-#ifdef VIRTUAL_BOOT_PARTITION
-	if ((uint16_t)(void*)address == 0) {
-	  // This is the reset vector page. We need to live-patch the code so the
-	  // bootloader runs.
-	  //
-	  // Move the RESET vector to vector 26, or to the WDT vector (see APP_VECT_NEW)
-	  uint8_t *zp = buff, *xp = (uint8_t *)savedVect;
-	  // (in asm: ldd reaches only 63 bytes, and the C version was ~20 bytes bigger)
+      if (ch == STK_PROG_PAGE) {
+	// Receive the data into buff (at most 256 bytes: avrdude sends one
+	// page, 128 bytes)
+	// (asm: getch() uses only r24, r30, r31, see getNch())
+	{
+	  uint8_t *xp = buff;
 	  __asm__ __volatile__ (
-	    "lds  r25, %[n1]        \n\t" // 0x94 if vector 26 holds a jmp
-	    "1: ld r24, Z           \n\t" // reset vector byte
-	    "ldd  r18, Z + %[old]   \n\t"
-	    "st   X+, r24           \n\t"
-	    "st   X+, r18           \n\t"
-	    "cpi  r25, 0x94         \n\t"
-	    "breq 2f                \n\t"
-	    "std  Z + %[old], r24   \n\t" // no jmp at vector 26: use the WDT vector
-	    "2: adiw r30, %[new] / 2 \n\t"
-	    "ldd  r18, Z + %[new] / 2 \n\t"
-	    "st   X+, r18           \n\t"
-	    "cpi  r25, 0x94         \n\t"
-	    "brne 3f                \n\t"
-	    "std  Z + %[new] / 2, r24 \n\t" // jmp at vector 26: use it
-	    "3: sbiw r30, %[new] / 2 - 1 \n\t"
-	    "cpi  r30, lo8(%[b4])   \n\t"
-	    "brne 1b                \n\t"
-	    // Add the jump to the bootloader at the RESET vector:
-	    // jmp BOOT_START = 0c 94 00 hi8(BOOT_START / 2) (Z is buff + 4 here)
-	    "ldi  r24, %[bh]        \n\t"
-	    "st   -Z, r24           \n\t"
-	    "st   -Z, __zero_reg__  \n\t"
-	    "ldi  r24, 0x94         \n\t"
-	    "st   -Z, r24           \n\t"
-	    "ldi  r24, 0x0c         \n\t"
-	    "st   -Z, r24           \n\t"
-	    : "+z" (zp), "+x" (xp)
-	    : [n1] "i" (buff + APP_VECT_NEW + 1), [b4] "i" (buff + 4), [old] "I" (APP_VECT_OLD), [new] "i" (APP_VECT_NEW), [bh] "M" ((BOOT_START) >> 9)
-	    : "r18", "r24", "r25", "memory"
+	    "1: rcall getch  \n\t"
+	    "st   X+, r24    \n\t"
+	    "cp   r26, %[n]  \n\t" // buff is 256-byte aligned
+	    "brne 1b         \n\t"
+	    : "+x" (xp) : [n] "r" ((uint8_t)length) : "r24", "r30", "r31", "memory"
 	  );
 	}
+
+	// Read command terminator, start reply. Before the erase, so that a
+	// bad command erases nothing.
+	verifySpace();
+
+#ifdef NO_READ
+	// E2PROM writing is left out of this build.
+	if (bval == 'F') {
+#else
+	if (bval == 'E') {
+	  // E2PROM: one byte at a time
+	  uint8_t *bufPtr = buff;
+	  ch = length;
+	  do {
+	    EEAR = address++;
+	    EEDR = *bufPtr++;
+	    EECR = 0x04;
+	    EECR = 0x02;
+	  } while (--ch);
+	} else {
 #endif
-      	// Write from programming buffer
-	pdword_t wPtr = (pdword_t)buff;
-      	for(length = 0; length < SPM_PAGESIZE; length+=4, wPtr++) {
-	      EEARL = 0; EEDR = wPtr->byte[0];
-	      EEARL = 1; EEDR = wPtr->byte[1];
-	      EEARL = 2; EEDR = wPtr->byte[2];
-	      EEARL = 3; EEDR = wPtr->byte[3];
-	      EEARL = (address + length) & 0xff;
-	      EECR = 0xA4;
-	      EECR = 0xA2;
+	  if (address >= BOOT_START) {
+	    // Do not erase or write: reply STK_FAILED, so avrdude stops with an
+	    // error at once instead of reporting a good upload.
+	    putch(STK_FAILED);
+	    continue;
+	  }
+
+#ifdef NO_READ
+	  EEAR = address & 0xff00;  // EEARL = 0, EEARH = address >> 8
+	  if (!(GPIOR0 & 2)) {
+	    // First flash write of this session: erase everything but the
+	    // bootloader. The E2PROM partition is turned off meanwhile, so that
+	    // its 2 pages above the bootloader are erased as plain flash.
+	    uint8_t ah = 0;  // high byte of the block address
+	    GPIOR0 |= 2;  // written in this session
+	    ECCR = 0x80;
+	    ECCR = 0x0C;
+	    do {
+	      if (ah != (BOOT_START) >> 8) {
+		EEARH = ah;
+		EECR = 0x94;
+		EECR = 0x92;
+		__asm__ __volatile__ ("nop" ::);
+		__asm__ __volatile__ ("nop" ::);
+	      }
+	      watchdogReset();
+	      ah += ERASE_PAGE >> 8;
+	    } while (ah != ERASE_END >> 8);
+	    // The erase took the jump to the bootloader at address 0 with it. Put
+	    // it back now, in case this session never writes page 0: without it,
+	    // the bootloader could not start after the next reset.
+	    // (jmp BOOT_START)
+	    EEARH = 0;
+	    EEARL = 0; EEDR = 0x0c;
+	    EEARL = 1; EEDR = 0x94;
+	    EEARL = 2; EEDR = 0x00;
+	    EEARL = 3; EEDR = (BOOT_START) >> 9;
+	    EEARL = 0;
+	    EECR = 0xA4;
+	    EECR = 0xA2;
+	    ECCR = 0x80;
+	    ECCR = E2PROM_ECCR;
+	    EEARH = address >> 8;
+	  }
+#else
+	  // EEARL = 0, EEARH = address >> 8. Then erase the 1 KB block once per
+	  // session, before its first write: erased[block] is not 0 once done.
+	  // (in asm: the C version was 8 bytes bigger)
+	  __asm__ __volatile__ (
+	    "out  %[earl], __zero_reg__ \n\t"
+	    "out  %[earh], %B[a]  \n\t"
+	    "mov  r30, %B[a]      \n\t"
+	    "lsr  r30             \n\t"
+	    "lsr  r30             \n\t" // block = address >> 10
+	    "ldi  r31, hi8(%[er]) \n\t" // erased is 256-byte aligned
+	    "ld   r24, Z          \n\t"
+	    "tst  r24             \n\t"
+	    "brne 1f              \n\t"
+	    "ldi  r24, 0x94       \n\t"
+	    "st   Z, r24          \n\t" // erased (not 0)
+	    "out  %[ecr], r24     \n\t" // EECR = 0x94, 0x92: erase the block
+	    "ldi  r24, 0x92       \n\t"
+	    "out  %[ecr], r24     \n\t"
+	    "nop                  \n\t"
+	    "nop                  \n\t"
+	    "1:                   \n\t"
+	    :: [a] "r" (address), [er] "i" (erased),
+	       [earl] "I" (_SFR_IO_ADDR(EEARL)), [earh] "I" (_SFR_IO_ADDR(EEARH)), [ecr] "I" (_SFR_IO_ADDR(EECR))
+	    : "r24", "r30", "r31", "memory"
+	  );
+#endif
+
+#ifdef VIRTUAL_BOOT_PARTITION
+	  if ((uint16_t)(void*)address == 0) {
+	    // This is the reset vector page: live-patch it so that the
+	    // bootloader runs.
+	    //
+	    // Move the RESET vector to vector 26, or to the WDT vector (see APP_VECT_NEW)
+	    uint8_t *zp = buff, *xp = (uint8_t *)savedVect;
+	    // (in asm: ldd reaches only 63 bytes, and the C version was ~20 bytes bigger)
+	    __asm__ __volatile__ (
+	      "lds  r25, %[n1]        \n\t" // 0x94 if vector 26 holds a jmp
+	      "1: ld r24, Z           \n\t" // reset vector byte
+	      "ldd  r18, Z + %[old]   \n\t"
+	      "st   X+, r24           \n\t"
+	      "st   X+, r18           \n\t"
+	      "cpi  r25, 0x94         \n\t"
+	      "breq 2f                \n\t"
+	      "std  Z + %[old], r24   \n\t" // no jmp at vector 26: use the WDT vector
+	      "2: adiw r30, %[new] / 2 \n\t"
+	      "ldd  r18, Z + %[new] / 2 \n\t"
+	      "st   X+, r18           \n\t"
+	      "cpi  r25, 0x94         \n\t"
+	      "brne 3f                \n\t"
+	      "std  Z + %[new] / 2, r24 \n\t" // jmp at vector 26: use it
+	      "3: sbiw r30, %[new] / 2 - 1 \n\t"
+	      "cpi  r30, lo8(%[b4])   \n\t"
+	      "brne 1b                \n\t"
+	      // Add the jump to the bootloader at the RESET vector:
+	      // jmp BOOT_START = 0c 94 00 hi8(BOOT_START / 2) (Z is buff + 4 here)
+	      "ldi  r24, %[bh]        \n\t"
+	      "st   -Z, r24           \n\t"
+	      "st   -Z, __zero_reg__  \n\t"
+	      "ldi  r24, 0x94         \n\t"
+	      "st   -Z, r24           \n\t"
+	      "ldi  r24, 0x0c         \n\t"
+	      "st   -Z, r24           \n\t"
+	      : "+z" (zp), "+x" (xp)
+	      : [n1] "i" (buff + APP_VECT_NEW + 1), [b4] "i" (buff + 4), [old] "I" (APP_VECT_OLD), [new] "i" (APP_VECT_NEW), [bh] "M" ((BOOT_START) >> 9)
+	      : "r18", "r24", "r25", "memory"
+	    );
+	  }
+#endif
+	  // Write the page from buff, one 4-byte word at a time: EEARL 0..3
+	  // pick the byte of the word (EEDR), then EEARL = the word's address
+	  // and EECR starts the write. buff is 256-byte aligned, so the low byte
+	  // of Z is the offset in the page.
+	  {
+	    uint8_t *zp = buff;
+	    __asm__ __volatile__ (
+	      "1: ldi  r25, 0         \n\t"
+	      "2: out  %[earl], r25   \n\t"
+	      "ld   r24, Z+           \n\t"
+	      "out  %[edr], r24       \n\t"
+	      "inc  r25               \n\t"
+	      "sbrs r25, 2            \n\t" // 4 bytes
+	      "rjmp 2b                \n\t"
+	      "mov  r24, r30          \n\t"
+	      "subi r24, 4            \n\t"
+	      "add  r24, %[alo]       \n\t" // (address + offset) & 0xff
+	      "out  %[earl], r24      \n\t"
+	      "ldi  r24, 0xA4         \n\t"
+	      "out  %[ecr], r24       \n\t"
+	      "ldi  r24, 0xA2         \n\t"
+	      "out  %[ecr], r24       \n\t"
+	      "cpi  r30, lo8(%[end])  \n\t"
+	      "brne 1b                \n\t"
+	      : "+z" (zp)
+	      : [alo] "r" ((uint8_t)address), [end] "i" (buff + SPM_PAGESIZE),
+		[earl] "I" (_SFR_IO_ADDR(EEARL)), [edr] "I" (_SFR_IO_ADDR(EEDR)), [ecr] "I" (_SFR_IO_ADDR(EECR))
+	      : "r24", "r25", "memory"
+	    );
+	  }
 	}
       }
-    }
-    /* Read memory block mode, length is big endian.  */
-    else if(ch == STK_READ_PAGE) {
-      // READ PAGE - we only read flash
-      uint8_t bval;
-
-      length = getch() << 8;			/* getlen() */
-      length += getch();
-      bval = getch();
-
-      verifySpace();
+      else {
+	// READ PAGE
+	verifySpace();
 #ifndef NO_READ
-
-      if( bval == 'E') {
-	do {
-	    EEARL = address;
-	    EEARH = address >> 8;
-	    address++;
+	if (bval == 'E') {
+	  do {
+	    EEAR = address++;
 	    EECR = 0x01;
 	    __asm__ __volatile__ ("nop" ::);
 	    __asm__ __volatile__ ("nop" ::);
 	    putch(EEDR);
-	} while (--length);
-      } else
+	  } while (--length);
+	} else
 #endif
-      {
-      	do {
+	{
+	  do {
 #ifdef VIRTUAL_BOOT_PARTITION
 #ifdef NO_READ
-	   if (pmask == 0 || bval == 'E')
-	     ch = 0xff;
-	   else
+	    if (!(GPIOR0 & 2) || bval == 'E')
+	      ch = 0xff;
+	    else
 #endif
-	   // Undo the vector patch in the bottom page, so verify passes.
-	   // Flash byte, or the saved one for the 4-byte blocks at 0, 0x18 and
-	   // 0x68 (in asm: the C version was ~20 bytes bigger). No RAMPZ here.
-	   __asm__ (
-	     "lpm  %[ch], Z           \n\t"
-	     "tst  r31                \n\t" // above 0xFF: flash
-	     "brne 1f                 \n\t"
-	     "mov  r26, r30           \n\t"
-	     "andi r26, 3             \n\t" // index in the block
-	     "mov  r27, r26           \n\t"
-	     "lsl  r26                \n\t"
-	     "add  r26, r27           \n\t" // 3 * index (interleaved)
-	     "mov  r27, r30           \n\t"
-	     "andi r27, 0xfc          \n\t" // block
-	     "breq 2f                 \n\t" // 0x00: savedVect[3i]
-	     "subi r26, -1            \n\t"
-	     "cpi  r27, %[old]        \n\t"
-	     "breq 2f                 \n\t" // 0x18: savedVect[3i+1]
-	     "subi r26, -1            \n\t"
-	     "cpi  r27, %[new]        \n\t"
-	     "brne 1f                 \n\t" // 0x68: savedVect[3i+2]
-	     "2: subi r26, lo8(-(%[sv])) \n\t" // no carry: savedVect + 11 < 0x100 in its page
-	     "ldi  r27, hi8(%[sv])    \n\t"
-	     "ld   %[ch], X           \n\t"
-	     "1:                      \n\t"
-	     : [ch] "=&r" (ch)
-	     : "z" (address), [sv] "i" (savedVect), [old] "M" (APP_VECT_OLD), [new] "M" (APP_VECT_NEW)
-	     : "r26", "r27"
-	   );
+	    // Undo the vector patch in the bottom page, so verify passes.
+	    // Flash byte, or the saved one for the 4-byte blocks at 0, 0x18 and
+	    // 0x68 (in asm: the C version was ~20 bytes bigger). No RAMPZ here.
+	    __asm__ (
+	      "lpm  %[ch], Z           \n\t"
+	      "tst  r31                \n\t" // above 0xFF: flash
+	      "brne 1f                 \n\t"
+	      "mov  r26, r30           \n\t"
+	      "andi r26, 3             \n\t" // index in the block
+	      "mov  r27, r26           \n\t"
+	      "lsl  r26                \n\t"
+	      "add  r26, r27           \n\t" // 3 * index (interleaved)
+	      "mov  r27, r30           \n\t"
+	      "andi r27, 0xfc          \n\t" // block
+	      "breq 2f                 \n\t" // 0x00: savedVect[3i]
+	      "subi r26, -1            \n\t"
+	      "cpi  r27, %[old]        \n\t"
+	      "breq 2f                 \n\t" // 0x18: savedVect[3i+1]
+	      "subi r26, -1            \n\t"
+	      "cpi  r27, %[new]        \n\t"
+	      "brne 1f                 \n\t" // 0x68: savedVect[3i+2]
+	      "2: subi r26, lo8(-(%[sv])) \n\t" // no carry: savedVect + 11 < 0x100 in its page
+	      "ldi  r27, hi8(%[sv])    \n\t"
+	      "ld   %[ch], X           \n\t"
+	      "1:                      \n\t"
+	      : [ch] "=&r" (ch)
+	      : "z" (address), [sv] "i" (savedVect), [old] "M" (APP_VECT_OLD), [new] "M" (APP_VECT_NEW)
+	      : "r26", "r27"
+	    );
 #endif
-	   address++;
-           putch(ch);
-         } while (--length);
+	    address++;
+	    putch(ch);
+	  } while (--length);
+	}
       }
     }
 
@@ -902,67 +980,37 @@ void putch(char ch) {
 #endif
 }
 
-uint8_t getch(void) {
-  uint8_t ch;
-
-  // First the bytes kept while the LED flashed
-  ch = GPIOR2;
-  if (ch != GPIOR1) {
-    GPIOR2 = ch + 1;
-    return rxq[ch & RXQ_MASK];
-  }
-
-#ifdef LED_DATA_FLASH
-  LED_PORT ^= _BV(LED);
-#endif
-
-#ifdef SOFT_UART
+/*
+ * First the bytes kept while the LED flashed, then the UART. In asm, and it
+ * uses only r24, r30 and r31: getNch() and the page receive loop rely on that.
+ * A framing error means (probably) that something talks at the wrong bit
+ * rate, expecting the sketch: then the watchdog is not reset, so the
+ * bootloader gives up and starts the sketch soon if it keeps happening.
+ * (The invalid char that is returned does not matter.)
+ */
+uint8_t __attribute__ ((naked)) getch(void) {
   __asm__ __volatile__ (
-    "1: sbic  %[uartPin],%[uartBit]\n"  // Wait for start edge
-    "   rjmp  1b\n"
-    "   rcall uartDelay\n"          // Get to middle of start bit
-    "2: rcall uartDelay\n"              // Wait 1 bit period
-    "   rcall uartDelay\n"              // Wait 1 bit period
-    "   clc\n"
-    "   sbic  %[uartPin],%[uartBit]\n"
-    "   sec\n"
-    "   dec   %[bitCnt]\n"
-    "   breq  3f\n"
-    "   ror   %[ch]\n"
-    "   rjmp  2b\n"
-    "3:\n"
-    :
-      [ch] "=r" (ch)
-    :
-      [bitCnt] "d" (9),
-      [uartPin] "I" (_SFR_IO_ADDR(UART_PIN)),
-      [uartBit] "I" (UART_RX_BIT)
-    :
-      "r25"
-);
-#else
-  while(!(UART_SRA & _BV(RXC0)))
-    ;
-  if (!(UART_SRA & _BV(FE0))) {
-      /*
-       * A Framing Error indicates (probably) that something is talking
-       * to us at the wrong bit rate.  Assume that this is because it
-       * expects to be talking to the application, and DON'T reset the
-       * watchdog.  This should cause the bootloader to abort and run
-       * the application "soon", if it keeps happening.  (Note that we
-       * don't care that an invalid char is returned...)
-       */
-    watchdogReset();
-  }
-  
-  ch = UART_UDR;
-#endif
-
-#ifdef LED_DATA_FLASH
-  LED_PORT ^= _BV(LED);
-#endif
-
-  return ch;
+    "in   r30, %[gp2]        \n\t" // read index
+    "in   r24, %[gp1]        \n\t" // write index
+    "cp   r24, r30           \n\t"
+    "breq 1f                 \n\t"
+    "ldi  r31, hi8(%[rq])    \n\t"
+    "ld   r24, Z             \n\t"
+    "inc  r30                \n\t"
+    "out  %[gp2], r30        \n\t"
+    "ret                     \n\t"
+    "1: lds r24, %[sra]      \n\t"
+    "sbrs r24, %[rxc]        \n\t"
+    "rjmp 1b                 \n\t"
+    "sbrs r24, %[fe]         \n\t"
+    "wdr                     \n\t"
+    "lds  r24, %[udr]        \n\t"
+    "ret                     \n\t"
+    ::
+    [gp1] "I" (_SFR_IO_ADDR(GPIOR1)), [gp2] "I" (_SFR_IO_ADDR(GPIOR2)),
+    [sra] "i" (_SFR_MEM_ADDR(UART_SRA)), [rxc] "I" (RXC0), [fe] "I" (FE0),
+    [udr] "i" (_SFR_MEM_ADDR(UART_UDR)), [rq] "i" (rxq)
+  );
 }
 
 #ifdef SOFT_UART
@@ -984,8 +1032,16 @@ void uartDelay() {
 }
 #endif
 
+// The count stays in a register that getch() does not touch (getch() uses
+// only r24, r30, r31), so no push/pop is needed. Keep the clobber list in
+// step with getch().
 void getNch(uint8_t count) {
-  do getch(); while (--count);
+  __asm__ __volatile__ (
+    "1: rcall getch \n\t"
+    "dec  %[n]      \n\t"
+    "brne 1b        \n\t"
+    : [n] "+r" (count) :: "r24", "r30", "r31"
+  );
   verifySpace();
 }
 
@@ -999,67 +1055,114 @@ void verifySpace() {
 }
 
 #if LED_START_FLASHES > 0
-// count is twice the number of LED toggles. Timer 1 overflows every
-// 65536 * 8 / F_CPU = 32.8 ms, and the LED toggles every 2 overflows.
+// count is 4 times the number of LED toggles. Timer 1 overflows every
+// 65536 * 8 / F_CPU = 16.4 ms, and the LED toggles every 4 overflows.
 void flash_led(uint8_t count) {
   do {
     TIFR1 = _BV(TOV1);
     while(!(TIFR1 & _BV(TOV1)))
       pollRx();
-    if (count & 1)
-      LED_PORT ^= _BV(LED);
+    if (!(count & 3))
+      LED_PIN = _BV(LED);	// writing 1 to a PINx bit toggles it (LGT8FX8P too)
     watchdogReset();
   } while (--count);
 }
 #endif
 
 // Measure the first byte if it is starting, unless that was done already.
-// Once measured, keep the bytes that arrive.
-void pollRx(void) {
-  if (!(GPIOR0 & 1)) {
-    if (!(RX_PIN & _BV(RX_BIT)))
-      autobaud();
-  } else if (UART_SRA & _BV(RXC0)) {
-    uint8_t i = GPIOR1;
-    rxq[i & RXQ_MASK] = UART_UDR;
-    GPIOR1 = i + 1;
-  }
-}
-
+// Once measured, keep the bytes that arrive. Callers must not keep values in
+// call-clobbered registers across it (this is a plain C function to them).
 /*
- * Autobaud. Called when RX has just gone low: the start bit of the first
- * byte. Timer 1 (F_CPU/8) measures from that falling edge to the next one:
+ * Autobaud. When RX has just gone low (the start bit of the first byte),
+ * Timer 1 (F_CPU/8) measures from that falling edge to the next one:
  *   '0' (0x30, STK_GET_SYNC): 5 bits low, 2 high: 7 bits.
  *   ' ' (0x20, the CRC_EOP that follows): 6 low, 1 high: 7 bits. With urclock
  *   a missed first byte still syncs; with -c arduino the next '0' fails
  *   verifySpace(), so that sync is lost and avrdude retries.
  *   0x1c (avrdude -c urclock -p lgt8f328p): 3 low, 3 high: 6 bits.
- * The ratio of low to high tells 0x1c from the others.
- * With U2X, UBRR = F_CPU / (8 * baud) - 1 = ticks per bit - 1.
+ * The ratio of low to high tells 0x1c from the others: 6 bits when
+ * low < 1.5 * high.
+ * With U2X, UBRR = F_CPU / (8 * baud) - 1 = ticks per bit - 1, so
+ * UBRR = round(t / bits) - 1.
  * A wrong value (noise at reset, another byte) gives framing errors or
- * bad commands, so the watchdog is never reset and it starts the sketch.
+ * bad commands: verifySpace() then fails and the watchdog starts the sketch.
+ * (In asm: the C version was about 60 bytes bigger.)
  */
-void autobaud(void) {
-  uint16_t low, t;
-  uint8_t bits, ubrr;
-
-  TCNT1 = 0;
-  while (!(RX_PIN & _BV(RX_BIT)));
-  low = TCNT1;
-  while (RX_PIN & _BV(RX_BIT));
-  t = TCNT1;
-  bits = 7;
-  if (low < (t - low) + ((t - low) >> 1))  // low < 1.5 * high
-    bits = 6;
-  ubrr = 0xff;  // round(t / bits) - 1
-  for (t += bits / 2; t >= bits; t -= bits)
-    ubrr++;
-  // Wait for the stop bit, so the UART starts at the next start bit.
-  while (!(RX_PIN & _BV(RX_BIT)));
-  UART_SRA = _BV(U2X0);
-  UART_SRL = ubrr;
-  UART_SRB = _BV(RXEN0) | _BV(TXEN0);
-  GPIOR0 = 1;  // measured (0 after reset)
+void pollRx(void) {
+  __asm__ __volatile__ (
+    "sbic %[gp0], 0          \n\t"
+    "rjmp 9f                 \n\t" // measured: queue the bytes
+    "sbic %[pin], %[bit]     \n\t"
+    "ret                     \n\t" // RX high: no start bit yet
+    // Start bit. The falling edge was some cycles ago (see AUTOBAUD_LATENCY).
+    "ldi  r30, lo8(%[tcnt])  \n\t"
+    "ldi  r31, hi8(%[tcnt])  \n\t"
+    "ldi  r24, %[lat]        \n\t"
+    "std  Z+1, __zero_reg__  \n\t" // TCNT1 = AUTOBAUD_LATENCY (high byte first)
+    "st   Z, r24             \n\t"
+    "1: sbis %[pin], %[bit]  \n\t" // wait for the rising edge
+    "rjmp 1b                 \n\t"
+    "ld   r18, Z             \n\t" // low = TCNT1 (low byte first)
+    "ldd  r19, Z+1           \n\t"
+    "2: sbic %[pin], %[bit]  \n\t" // wait for the next falling edge
+    "rjmp 2b                 \n\t"
+    "ld   r24, Z             \n\t" // t = TCNT1
+    "ldd  r25, Z+1           \n\t"
+    "movw r22, r24           \n\t" // high = t - low
+    "sub  r22, r18           \n\t"
+    "sbc  r23, r19           \n\t"
+    "movw r20, r22           \n\t" // 1.5 * high
+    "lsr  r21                \n\t"
+    "ror  r20                \n\t"
+    "add  r20, r22           \n\t"
+    "adc  r21, r23           \n\t"
+    "ldi  r26, 7             \n\t" // bits
+    "cp   r18, r20           \n\t"
+    "cpc  r19, r21           \n\t"
+    "brcc 3f                 \n\t"
+    "ldi  r26, 6             \n\t"
+    "3: adiw r24, 3          \n\t" // + bits / 2 (3 for both): rounds
+    "ldi  r18, 0xfe          \n\t" // ubrr = -2, +1 per bits in t, +1 at the end
+    "ldi  r19, 0xff          \n\t"
+    "4: subi r18, 0xff       \n\t"
+    "sbci r19, 0xff          \n\t"
+    "sub  r24, r26           \n\t"
+    "sbc  r25, __zero_reg__  \n\t"
+    "brcc 4b                 \n\t"
+    // Wait for the stop bit, so the UART starts at the next start bit.
+    "5: sbis %[pin], %[bit]  \n\t"
+    "rjmp 5b                 \n\t"
+    "ldi  r30, lo8(%[sra])   \n\t" // r31 is 0 (TCNT1 is below 0x100)
+    // UART_SRB = 0 first: turning the receiver off drops a byte that a
+    // sketch's UART may have taken (after a jump to 0 from a sketch).
+    "std  Z+1, __zero_reg__  \n\t"
+    "ldi  r24, %[u2x]        \n\t"
+    "st   Z, r24             \n\t" // UART_SRA = U2X
+    "std  Z+5, r19           \n\t" // UBRR0H: high byte first, the rate
+    "std  Z+4, r18           \n\t" // changes when the low byte is written
+    "ldi  r24, %[srb]        \n\t"
+    "std  Z+1, r24           \n\t" // UART_SRB = RXEN | TXEN
+    "sbi  %[gp0], 0          \n\t" // measured
+    "ret                     \n\t"
+    // Measured: queue a received byte
+    "9: lds r24, %[sra]      \n\t"
+    "sbrs r24, %[rxc]        \n\t"
+    "ret                     \n\t"
+    "in   r30, %[gp1]        \n\t"
+    "ldi  r31, hi8(%[rq])   \n\t"
+    "lds  r24, %[udr]        \n\t"
+    "st   Z, r24             \n\t"
+    "inc  r30                \n\t"
+    "out  %[gp1], r30        \n\t"
+    ::
+    [gp0] "I" (_SFR_IO_ADDR(GPIOR0)), [gp1] "I" (_SFR_IO_ADDR(GPIOR1)),
+    [pin] "I" (_SFR_IO_ADDR(RX_PIN)), [bit] "I" (RX_BIT),
+    [tcnt] "i" (_SFR_MEM_ADDR(TCNT1)), [lat] "M" (AUTOBAUD_LATENCY),
+    [sra] "i" (_SFR_MEM_ADDR(UART_SRA)), [u2x] "M" (_BV(U2X0)),
+    [srb] "M" (_BV(RXEN0) | _BV(TXEN0)), [rxc] "I" (RXC0),
+    [udr] "i" (_SFR_MEM_ADDR(UART_UDR)), [rq] "i" (rxq)
+    : "r18", "r19", "r20", "r21", "r22", "r23", "r24", "r25", "r26", "r30", "r31", "memory"
+  );
 }
 
 // Watchdog functions. These are only safe with interrupts turned off.

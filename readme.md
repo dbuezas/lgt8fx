@@ -149,21 +149,21 @@ uses the biggest size that fits above it (`lgt_e2prom_max_kb()`), and so does
 layout gets 1 KB (`EEPROM.length()` tells), and the board keeps taking serial uploads. Without a
 bootloader (uploaded with a programmer) every size works as chosen.
 
-On the 328P, the "bootloader at ..." options move the serial bootloader just below the E2PROM, so
+On the 328P and the SSOP20, the "bootloader at ..." options move the serial bootloader just below the E2PROM, so
 serial uploads keep working with any size. Burn the bootloader once (Tools > Burn Bootloader, with a
 programmer such as the ISP sketch) after picking one of them:
 
 | E2PROM | Bootloader at | Max sketch size | File |
 |---|---|---|---|
-| Off | 0x7C00 | 31744 | `optiboot_lgt8f328p_e0.hex` |
-| 2 KB | 0x6C00 | 27648 | `optiboot_lgt8f328p_e2.hex` |
-| 4 KB | 0x5C00 | 23552 | `optiboot_lgt8f328p_e4.hex` |
-| 8 KB | 0x3C00 | 15360 | `optiboot_lgt8f328p_e8.hex` |
+| Off | 0x7C00 | 31744 | `optiboot_lgt8f328p_e0.hex` (SSOP20: `optiboot_lgt8f328ps20_e0.hex`) |
+| 2 KB | 0x6C00 | 27648 | `optiboot_lgt8f328p_e2.hex` (SSOP20: `optiboot_lgt8f328ps20_e2.hex`) |
+| 4 KB | 0x5C00 | 23552 | `optiboot_lgt8f328p_e4.hex` (SSOP20: `optiboot_lgt8f328ps20_e4.hex`) |
+| 8 KB | 0x3C00 | 15360 | `optiboot_lgt8f328p_e8.hex` (SSOP20: `optiboot_lgt8f328ps20_e8.hex`) |
 
 Keep the same option for every upload to that board. A sketch built for another size does not
 erase the bootloader (see above), but it gets a smaller E2PROM, or none (with the bootloader at
 0x7C00). Factory boards come with the
-1 KB layout (bootloader at 0x7400). These options are for the 328P only: on the 328D and the SSOP20,
+1 KB layout (bootloader at 0x7400). These options are for the 328P and the SSOP20: on the 328D,
 Burn Bootloader fails because there is no such file.
 
 Calling `lgt_eeprom_init()` with more than the menu's size uses flash that the build did not reserve
