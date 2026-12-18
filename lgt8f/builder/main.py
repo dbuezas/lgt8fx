@@ -40,6 +40,9 @@ env.Replace(
     PROGNAME="firmware",
 )
 
+if not env.get("PIOFRAMEWORK"):
+    env.SConscript("frameworks/_bare.py", exports="env")
+
 env.Append(
     BUILDERS=dict(
         ElfToHex=Builder(
