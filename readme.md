@@ -51,7 +51,7 @@ framework = arduino
 
 To follow `master` instead of a release: `platform = https://github.com/dbuezas/lgt8fx.git`.
 
-Without a `framework` line, the project builds bare-metal (plain C or C++ with avr-libc, without the Arduino core). Every C and C++ file then gets the board's variant header, which `Arduino.h` includes in a sketch: the LGT registers (`PMX0`, `DACON`, the E2PROM ones, ...), the chip defines (`__LGT8F__`, `__LGT8FX8P__`, ...) and the Arduino pin names (`A0`, `SCK`, `D13`, ...). `F_CPU` is the board's clock, but nothing sets the clock and nothing else of the core's start-up runs (`lgt8f/cores/lgt8f/main.cpp`): for the full 32 MHz, call `clock_prescale_set(clock_div_1)` from `<avr/power.h>` first.
+Without a `framework` line, the project builds bare-metal (plain C or C++ with avr-libc, without the Arduino core). For the LGT registers (`PMX0` and `DACON` on the 328P, the E2PROM ones, ...) and the chip defines (`__LGT8F__`, `__LGT8FX8P__`, ...), add `#include <pins_arduino.h>` after `#include <avr/io.h>`: it is the board's variant header, the one `Arduino.h` includes in a sketch, so it also has the Arduino pin names (`A0`, `SCK`, `D13`, ...). `F_CPU` is the board's clock, but nothing sets the clock and nothing else of the core's start-up runs (`lgt8f/cores/lgt8f/main.cpp`): for the full 32 MHz, call `clock_prescale_set(clock_div_1)` from `<avr/power.h>` first.
 
 The platform `lgt8f` in the PlatformIO registry (`platform = lgt8f`, by darkautism) is not this one: it installs this core's version 2.0.7 from 2023 (as `darkautism/framework-lgt8fx`), without the fixes since then.
 

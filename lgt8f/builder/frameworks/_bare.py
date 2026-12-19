@@ -71,13 +71,12 @@ env.Append(
 )
 
 # The LGT registers (PMX0, DACON, E2PROM, ...) and the chip defines (__LGT8F__,
-# __LGT8FX8P__, ...) come from the board's variant header, the same one the
-# Arduino build uses: include it in every C and C++ file, after <avr/io.h>,
-# which it needs. Not in .S files: it has C declarations.
-variant_dir = join(platform_dir, "variants", board.get("build.variant"))
-lgt_includes = ["-include", "avr/io.h", "-include", join(variant_dir, "pins_arduino.h")]
+# __LGT8FX8P__, ...) are in the board's variant header, the same one the
+# Arduino build uses. Bare-metal code includes it itself, after <avr/io.h>:
+# #include <pins_arduino.h>
 env.Append(
-    CPPPATH=[join(platform_dir, "cores", board.get("build.core"))],
-    CFLAGS=lgt_includes,
-    CXXFLAGS=lgt_includes,
+    CPPPATH=[
+        join(platform_dir, "variants", board.get("build.variant")),
+        join(platform_dir, "cores", board.get("build.core")),
+    ],
 )
